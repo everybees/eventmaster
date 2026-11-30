@@ -195,11 +195,16 @@ export function downloadIcs(e: ApiEvent): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** The event's own link here (netlify/functions/share.mts): its preview shows the event, and it opens in the app. */
+export const shareUrl = (e: ApiEvent) => `${location.origin}/e/${e.id}`;
+
 /** Native share sheet where there is one, else copy the link. Resolves false if the person cancelled. */
 export async function shareEvent(e: ApiEvent): Promise<boolean> {
+  const url = shareUrl(e);
+  const text = e.showtimes.length ? `${e.title}, in cinemas in ${cityName(e.city)}` : `${e.title}, ${dateParts(e.startLocal).long}`;
   try {
-    if (navigator.share) await navigator.share({ title: e.title, url: e.url });
-    else await navigator.clipboard.writeText(e.url);
+    if (navigator.share) await navigator.share({ title: e.title, text, url });
+    else await navigator.clipboard.writeText(url);
     return true;
   } catch {
     return false;

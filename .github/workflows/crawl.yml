@@ -60,6 +60,8 @@ jobs:
           MONGODB_URI: ${{ secrets.MONGODB_CRAWLER_URI }}
           MONGODB_DB: ${{ vars.MONGODB_DB || 'wpg_events' }}
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+          # categories, and events that aren't in the city, from Claude (crawler/classify.py); without it, the keyword rules
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # use the pip `tzdata` package's rules, not the runner's: Manitoba stopped changing
           # clocks in Nov 2026 and an older system database would shift times by an hour
           PYTHONTZPATH: ""

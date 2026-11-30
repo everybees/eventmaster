@@ -20,12 +20,14 @@ interface Props {
   going: Record<string, true>;
   answers: Record<string, Answer>;
   sharing: boolean;
+  counted: boolean; // in the counts with no ID
   reminders: RemindersState;
   onOpen(event: ApiEvent): void;
   onRemove(event: ApiEvent): void;
   onAnswer(event: ApiEvent, answer: Answer): void;
   onRate(event: ApiEvent, rating: Rating): void;
   onSharingChange(on: boolean): void;
+  onCountedChange(on: boolean): void;
   onRemindersChange(on: boolean): void;
   onPrivacy(): void;
   onDownloadData(): void;
@@ -36,7 +38,7 @@ interface Props {
 export const upcoming = (events: ApiEvent[], now = Date.now()) => events.filter((e) => endedAt(e) > now);
 
 export function Saved(p: Props) {
-  const { events, going, answers, sharing, reminders } = p;
+  const { events, going, answers, sharing, counted, reminders } = p;
   const now = Date.now();
   const ahead = upcoming(events, now).sort((a, b) => a.startLocal.localeCompare(b.startLocal));
   const toAsk = events
@@ -141,7 +143,10 @@ export function Saved(p: Props) {
           Your saved list is kept on this phone.{" "}
           {sharing
             ? "You’re sharing your activity (what you see, save and tap) with a random ID for this device, to improve the feed."
-            : "Activity sharing is off: nothing about what you see or save is sent."}{" "}
+            : "Activity sharing is off: nothing you do is sent with an ID."}{" "}
+          {counted
+            ? "Your visits and taps also go into totals counted with no ID, which can’t be linked to you."
+            : "This phone is left out of the totals counted with no ID."}{" "}
           {reminders.on && "Reminders need the list of saved events on our server. "}
           Cities you ask us to add and events you suggest are logged with this device’s ID. We keep it all until you
           delete it.
@@ -149,6 +154,10 @@ export function Saved(p: Props) {
         <label className="toggle">
           <input type="checkbox" checked={sharing} onChange={(e) => p.onSharingChange(e.target.checked)} />
           <span>Share my activity</span>
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={counted} onChange={(e) => p.onCountedChange(e.target.checked)} />
+          <span>Count my visits and taps, with no ID</span>
         </label>
         <div className="privacy-links">
           <button type="button" className="text-btn plain" onClick={p.onPrivacy}>Privacy notice</button>

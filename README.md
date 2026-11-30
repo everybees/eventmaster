@@ -29,14 +29,15 @@ GitHub Actions, every 6 h ──► crawler/ (Python) ──► MongoDB Atlas �
 | Path | What |
 |---|---|
 | `crawler/events.py` | Scrapes and categorizes events (also a standalone CLI that writes CSV/JSON) |
+| `crawler/classify.py` | Each new or changed event's category, and whether it's in the city, from Claude |
 | `crawler/load_to_mongo.py` | Runs the crawl and upserts into MongoDB; records each run, flags broken sources |
 | `crawler/suggestions.py` | Reviews the events people suggest, and adds the good ones |
-| `netlify/functions/` | `events`, `event`, `cities`, `interactions`, `me` (one file per endpoint) |
+| `netlify/functions/` | `events`, `event`, `cities`, `interactions`, `me`, `share` (a shared link's page)… (one file per endpoint) |
 | `netlify/lib/` | Database connection, validation, document types, index definitions |
 | `shared/` | `types.ts` and `event.schema.json`: the event shape the crawler, API and app agree on; `cities.json`: the cities and their sources |
 | `web/` | The PWA |
-| `scripts/` | `db-local` (a throwaway local MongoDB) and `setup-db` (create indexes) |
-| `tests/` | API tests against a throwaway MongoDB |
+| `scripts/` | `db-local` (a throwaway local MongoDB), `setup-db` (create indexes), `dashboard` and `metrics` (how people use the app), `posts` (social posts) |
+| `tests/` | API and dashboard tests against a throwaway MongoDB; the social posts' picks |
 | `.github/workflows/crawl.yml` | The scheduled crawl |
 
 ## Run it locally
@@ -164,6 +165,40 @@ The city sheet is a search box and "Use my location". Results appear as you type
 
 To make a requested city permanent (cinemas, local sources, venue rules), add it to `shared/cities.json`.
 
+## Categories and places
+
+Each event gets one of the app's categories, and an event that isn't in the city is kept out of its feed.
+
+- **Claude decides** (`crawler/classify.py`), when `ANTHROPIC_API_KEY` is set. Each crawl sends its new or changed
+  listings to Claude Haiku 5.5, 25 to a request: the title, venue, address, description, source and date (public
+  listing text, nothing about anyone). For each it answers with:
+  - a category;
+  - where it is: here, elsewhere, online, or unsure;
+  - a few words on why.
+- **Why:** the keyword rules only see the words in a title, so "Handel's Messiah" or a band's name was "Other" (27% of
+  events). The sources' places can be wrong too: AllEvents listed "Rawayana At Kaseya Center" in Lagos, with Lagos's
+  coordinates, though the Kaseya Center is in Miami.
+- **Elsewhere:** stored with status `elsewhere`, so it isn't listed. The crawl's output names each one, with the
+  reason. Online and unsure events stay listed.
+- **Each event's answer** is kept on it (`ai`: category, where, reason, the rules' category, model), with a
+  fingerprint of what was sent. An unchanged listing is never sent again. Films (rows with showtimes) are always
+  films and aren't sent.
+- **The keyword rules are the fallback:** without a key, when the account has no credit, or when a request fails,
+  events keep the rules' category. A crawl never fails because of it; the output says how many kept the rules'.
+- **Cost:** roughly $0.002 per 25 events on Haiku 5.5, an estimate until the first paid runs. Each crawl's output
+  prints its own cost, and its run document records it (`classified`).
+- **Events already in the database:** classify them once after turning this on.
+
+  ```sh
+  .venv/bin/python crawler/classify.py --all --dry-run   # what would change
+  .venv/bin/python crawler/classify.py --all             # write it
+  ```
+
+- **Checking it:** `crawler/eval/classify_set.json` is 151 events labelled by hand, from every city and weighted to
+  the hard ones. `.venv/bin/python crawler/eval_classify.py` scores the rules and Claude against it, for a few cents;
+  add `--rules` for the rules alone, free. Run it after changing the prompt, the categories or the model
+  (`CLASSIFY_MODEL`).
+
 ## Events people suggest
 
 The **+** in the header (and a link at the end of the stack) opens **Suggest an event**. It asks for:
@@ -216,19 +251,105 @@ link filled in (`share_target` in the manifest).
   `web/public/push-sw.js`; tapping one opens `/?event=…&from=reminder`.
 - **Install prompt:** after 3 saves, "Add it to your home screen?" (Chrome and Edge prompt; iPhone gets the steps).
 
+## Sharing
+
+**Share** on an event sends its own link, `/e/<id>`, not the listing's:
+- **The preview:** WhatsApp, iMessage, Instagram, Slack and the rest show the event's title, its date and place
+  and price ("Sat, Dec 5 · 7 PM · Park Theatre, Winnipeg · $25", day first outside North America), and its picture.
+  An event with no picture shows `web/public/og.png`, the logo. `netlify/functions/share.mts` makes the page.
+- **Opening it:** the page sends people on to the app with the event open (`/?event=…&from=share`). Someone new
+  gets that event's city, rather than the city picker; someone with a city keeps theirs. The installed app's
+  cache can answer `/e/<id>` itself, and the app opens the event from that address too.
+- **Counted as** `details` with `via: "link"`, so the dashboard's activity shows how many come from shared links.
+- **An event that's gone** is a 404 page that goes to the app.
+
+## Social posts
+
+Instagram posts drawn from the events in the database, in the app's look:
+
+```sh
+npm run posts -- --prod --cities winnipeg,lagos,calgary              # this week's weekend posts, from production
+npm run posts -- --prod --cities winnipeg,lagos --first-week         # plus the brand's introductions, for every day
+npm run posts -- --prod --cities lagos --skip evt_0123456789abcdef   # again, without a pick that shouldn't be there
+npm run posts -- --og                                                # redraws web/public/og.png
+```
+
+- **Each city:** "This weekend in …" for Thursday, a carousel (a cover, up to six picks, an end slide), and
+  "Tonight in …" for Friday, a story. The weekend is this week's, or from Saturday on next week's
+  (`--weekend 2026-12-04` picks one).
+- **The picks** (`scripts/post-picks.mts`):
+  - the best of each kind first, then a second of a kind if there's room;
+  - what people liked ranks highest (popularity);
+  - one film at most;
+  - nothing online, members-only (AGMs, conferences), selling something (property expos) or without a place;
+  - so a city with few good listings gets fewer picks, or no post.
+  - "Tonight" takes what starts from 5 PM, and date-only listings that are clearly an evening out.
+- **`--first-week`** adds, for the other days:
+  - Meet Meerkot (a carousel);
+  - the cities;
+  - "We check every 6 hours";
+  - a Saturday story for a question sticker;
+  - a call to organizers.
+- **What it writes:** `posts/<Monday>/` (not committed), with:
+  - a folder per post, holding its slides and `caption.txt` (the caption, alt text and notes);
+  - `plan.md`, the week day by day, with times in each city;
+  - `index.html`, to see it all at once, with Copy buttons.
+- **No pictures from listings:** the slides are drawn, not cut from organizers' photos, whose rights aren't ours to
+  post.
+- **The drawing:** it uses Chrome, Brave, Edge or Chromium, whichever is on the computer (`CHROME=` picks one),
+  so there's nothing to install.
+- **It only reads the database.** Listings change, so run it again on Thursday morning and check each pick's
+  listing; the notes link to them.
+
 ## Tests
 
 ```sh
-npm test                  # API: every endpoint, against a throwaway MongoDB
+npm test                  # API (every endpoint) and the dashboard's counts, against a throwaway MongoDB; the posts' picks
 npm run typecheck
 python3 -m unittest discover -s crawler/tests
 MONGODB_TEST_URI=mongodb://127.0.0.1:27018 .venv/bin/python -m unittest discover -s crawler/tests   # + loader against MongoDB
 ```
 
 The scheduled functions run only on Netlify. To run their work once against your database:
-`npm run job:stats` (popularity) and `npm run job:reminders` (needs the VAPID keys). `npm run metrics` prints the
-rollout numbers: consent rate, return in week 2 and week 5, saves, Going, "Did you go?" answers, reminders,
-installs, and each city's latest crawl.
+`npm run job:stats` (popularity) and `npm run job:reminders` (needs the VAPID keys).
+
+## Dashboard
+
+How people use the app, as a page on your own computer:
+
+```sh
+npm run dashboard        # MONGODB_URI in .env (the local database): http://localhost:5190
+npm run dashboard:prod   # production, PROD_MONGODB_URI in .env:    http://localhost:5191
+```
+
+`--prod` reads `PROD_MONGODB_URI` (and `PROD_MONGODB_DB`, if production's database has another name), so
+`MONGODB_URI` can stay the local database and nothing reads production unless asked. The production page says
+“Production” at the top and in its tab. The two can run side by side.
+
+- **What it shows:**
+  - this week's headline numbers against last week's;
+  - visits each day, by the visitor's answer to sharing (counted with no ID);
+  - people each day, new and returning;
+  - what people do, and how they decide (swipe or button);
+  - return by the week people started;
+  - week by week, categories, the most saved events;
+  - everyone's taps beside those of people who share, and the events everyone saved most (counted with no ID);
+  - each city's people, events and latest crawl;
+  - cities people asked for, and suggested events.
+- **Filters:** a city (its days are in its own time zone) and a period (the last 4 to 26 weeks). Reload for fresh
+  numbers.
+- **Only totals:** everything is counted inside the database (`scripts/usage.mts`), so no device's activity leaves
+  it. The page only reads, and it answers only on this computer (`127.0.0.1`), so it needs no login. Its
+  footer names the database it reads.
+- **Who's counted:** people and what they do count those who said yes to sharing their activity, by device. Visits
+  and everyone's taps are counted with no ID, from everyone who hasn't switched it off: visits and taps, not people.
+  The yes/no answers, installs and reminders are counted without an ID too, for every city.
+- **Works on Atlas's free tier:** it needs nothing beyond reads. Use a database user that can read every
+  collection: with the app's user (no `runs`), the latest-crawl column stays empty.
+- `npm run metrics [-- --weeks 8] [-- --city lagos] [-- --prod]` prints the same numbers as tables.
+
+Interactions carry their event's city from 28 November 2026. Older ones get it from their event, or from the
+event's stats once the event is deleted, so every city's history counts.
 
 ## Deploy
 
@@ -255,7 +376,8 @@ optionally `AFFILIATE_LINKS` (see [Tickets](#tickets)).
 
 **Crawler:** in the GitHub repo's Settings → Secrets and variables → Actions:
 - secret `MONGODB_CRAWLER_URI`
-- optionally, secret `TICKETMASTER_API_KEY` and variable `MONGODB_DB`
+- optionally, secrets `TICKETMASTER_API_KEY` and `ANTHROPIC_API_KEY` (see [Categories and places](#categories-and-places)),
+  and variable `MONGODB_DB`
 
 It runs every 6 hours, and Actions → Crawl events → Run workflow crawls now. A failed run means a source
 stopped returning events or most of the crawl failed; the run's output says which.
@@ -271,6 +393,7 @@ stopped returning events or most of the crawl failed; the run's output says whic
 | `POST /api/city-requests` | `{ deviceId, placeId }`: "add my city". Answers `covered`, `pending`, `waitlisted` or `unavailable`; 429 after 5 a day from one device |
 | `POST /api/suggestions` | `{ deviceId, city, url, note? }`: "suggest an event", stored for review. Answers `received`, or `listed` with the `eventId` when it's already in that city's feed; 429 after 10 new links a day from one device |
 | `GET /api/events/:id` | One event, including recently removed ones, with all its showtimes |
+| `GET /e/:id` | A shared link: a page whose preview shows the event, and which opens it in the app (see [Sharing](#sharing)) |
 | `POST /api/interactions` | `{ deviceId, items: [{ id, eventId, action, at, context }] }`, ≤ 50 items. Safe to retry. |
 | `GET /api/me/state` | This device's saved / passed / later events (`X-Device-Id` header) |
 | `GET /api/me/export` | "Download my data": everything stored for this device, with event titles where still listed |
@@ -279,6 +402,7 @@ stopped returning events or most of the crawl failed; the run's output says whic
 | `PUT /api/reminders` | `{ deviceId, subscription, events }`: reminders on, for these saved events (push services only) |
 | `DELETE /api/reminders` | Reminders off (`X-Device-Id` header) |
 | `POST /api/tally` | `{ tally }`: adds one to today's anonymous count (`consent_yes`, `consent_no`, `installed`) |
+| `POST /api/counts` | `{ visit?: { city, sharing }, taps?: [[eventId, action, n]] }`, no device ID: adds a visit and taps to running totals by hour and city, and by day and event |
 
 Actions: `view`, `details`, `save`, `pass`, `later`, `unsave`, `undo`, `open_link`, `tickets`, `map`, `share`, `calendar`.
 
@@ -321,7 +445,7 @@ Canadian and US advertising rules expect.
 | `suggestions` | device × link | City, cleaned link, note, when; `status` new, added (with the `eventId`) or rejected; kept until the device deletes its data |
 | `eventStats` | event anyone acted on | Hourly: people (not taps) who saw, saved, went, tapped tickets…; "Did you go?" answers; ratings; a score; `popular` for the top tenth of a city's current events with 10+ interested. Kept after the event, with its title |
 | `reminders` | device with reminders on | Its push subscription, the saved events ahead, and which reminders were sent |
-| `tallies` | day | Anonymous counts: consent answers, installs, reminders sent |
+| `tallies` | day; hour × city; day × event | Anonymous counts, no ID: consent answers, installs and reminders sent (`2026-11-28`); visits by the visitor's sharing answer, and taps (`h\|2026-11-28T18\|lagos`); each event's taps (`e\|2026-11-28\|evt_…`). Days and hours are UTC |
 
 Every event has a `city` (Winnipeg's from before cities have none, and count as Winnipeg's). Each city's crawl
 only marks its own events removed, and compares its total with that city's last run. A run is an alert (the
@@ -342,9 +466,15 @@ and change its date when it changes. It shows `VITE_OPERATOR_NAME` and `VITE_PRI
 environment variables; the build warns when the email isn't set.
 
 - **No accounts.** Each device gets a random ID.
-- **Activity is opt-in.** The Discover screen asks once ("Help improve the feed?"), and nothing is recorded or
-  sent until the answer is yes. The switch in Saved changes it. People who used the app before the question are
-  asked too, and anything they had queued is dropped if they say no.
+- **Activity with the device ID is opt-in.** The Discover screen asks once ("Help improve the feed?"), and nothing is
+  recorded or sent with the ID until the answer is yes. The switch in Saved changes it. People who used the app
+  before the question are asked too, and anything they had queued is dropped if they say no.
+- **Counts with no ID, for everyone:** visits (the app opened, or again after 30 minutes away: the hour, the city,
+  and whether the visitor shares, doesn't or hasn't been asked) and how often each event is seen, saved or tapped.
+  The phone sums them and sends totals (`POST /api/counts`); the server keeps only running totals, not what each
+  phone sent. The question and the notice say so, and a second switch in Saved ("Count my visits and taps") leaves
+  a phone out. Version 2 of the question (`CONSENT_VERSION` in `web/src/track.ts`) asks again anyone who said no to
+  version 1, which promised nothing at all was sent; they aren't counted until they answer. A yes stands.
 - **Kept until deleted.** Interactions, saved states, city requests and suggestions have no expiry. "Delete my
   data" erases them and starts a new device ID; "Download my data" (`GET /api/me/export`) gives a JSON file of all
   of it, including the device ID, which someone can send in if they lose the app before deleting.
@@ -352,7 +482,7 @@ environment variables; the build warns when the email isn't set.
   a push subscription and the saved events ahead; turning them off, or "Delete my data", removes both.
 - **Suggestions** are sent only when someone taps Send, with the device ID. An event added from one doesn't say
   who suggested it, and it stays listed after they delete their data.
-- **Counts with no ID:** the consent answers (so "No thanks" can be counted) and installs, per day.
+- **Daily counts with no ID:** the consent answers (so "No thanks" can be counted) and installs.
 - **Popularity** shows only once 10 people have shown interest in an event.
 - **Location:** "Use my location" finds a covered city within 25 km on the phone. Otherwise the position goes to
   the API rounded to about 10 km, only to name the place, and isn't stored.
@@ -373,7 +503,7 @@ Place names come from [GeoNames](https://www.geonames.org) (CC BY 4.0); the city
   - Eventbrite prices and start times (from each event's page)
   - near-duplicate merging
   - replacing the dead True North source with the Burton Cummings Theatre page
-- **Rate limiting** on `POST /api/interactions`.
+- **Rate limiting** on `POST /api/interactions` and `POST /api/counts` (anyone could send made-up counts).
 - **A "You" tab** for the city and privacy settings (they're in the header and the Saved tab for now).
 - **Venue rules and local sources** for the newer cities (only Winnipeg and Calgary have them).
 - **Start times** for AllEvents events, from the event page the crawler already opens for ticket links.

@@ -48,7 +48,7 @@ export default handler(async (req) => {
       exportedAt: new Date().toISOString(),
       interactions: interactions.map((i) => ({
         id: i._id, eventId: i.eventId, event: title.get(i.eventId) ?? null, action: i.action, category: i.category,
-        context: i.context, at: i.at, receivedAt: i.receivedAt,
+        ...(i.city ? { city: i.city } : {}), context: i.context, at: i.at, receivedAt: i.receivedAt,
       })),
       states: stateDocs.map((d) => ({ eventId: d._id.e, event: title.get(d._id.e) ?? null, state: d.state, updatedAt: d.updatedAt })),
       cityRequests: requests.map((r) => ({ placeId: r.placeId, city: r.slug, at: r.at })),

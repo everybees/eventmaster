@@ -16,6 +16,9 @@
     "db:local": "node scripts/db-local.mts",
     "db:setup": "node scripts/setup-db.mts",
     "metrics": "node --env-file-if-exists=.env scripts/metrics.mts",
+    "dashboard": "node --env-file-if-exists=.env scripts/dashboard.mts",
+    "dashboard:prod": "node --env-file-if-exists=.env scripts/dashboard.mts --prod",
+    "posts": "node --env-file-if-exists=.env scripts/posts.mts",
     "job:stats": "node --env-file-if-exists=.env scripts/jobs.mts stats",
     "job:reminders": "node --env-file-if-exists=.env scripts/jobs.mts reminders"
   },

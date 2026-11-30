@@ -13,7 +13,7 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-export const VIAS = ["swipe", "button", "tap", "list", "reminder"] as const; // reminder: opened from a notification
+export const VIAS = ["swipe", "button", "tap", "list", "reminder", "link"] as const; // reminder: opened from a notification; link: from a shared link (/e/…)
 export type Via = (typeof VIAS)[number];
 
 export const ANSWERS = ["yes", "no", "cancelled"] as const; // "Did you go?": Yes / No / It didn't happen
@@ -177,6 +177,20 @@ export interface RemindersRequest {
 /** POST /api/tally: anonymous counts, no device ID. */
 export const TALLIES = ["consent_yes", "consent_no", "installed"] as const;
 export type Tally = (typeof TALLIES)[number];
+
+/** A visitor's answer to sharing their activity, for the anonymous visit count. */
+export const SHARING = ["yes", "no", "unasked"] as const;
+export type Sharing = (typeof SHARING)[number];
+
+/**
+ * POST /api/counts: anonymous counts, no device ID. `visit`: the app was opened (or reopened after 30 minutes
+ * away) in `city` (null: none picked yet). `taps`: how many times each action happened on each event since the
+ * last send, as [eventId, action, n].
+ */
+export interface CountsRequest {
+  visit?: { city: string | null; sharing: Sharing };
+  taps?: [eventId: string, action: Action, n: number][];
+}
 
 export interface StateResponse {
   deviceId: string;

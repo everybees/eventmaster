@@ -6,7 +6,7 @@ import { PromptCard } from "./Prompts.tsx";
 // aren't in the public repo. The notice needs a contact before a public launch.
 const OPERATOR = (import.meta.env.VITE_OPERATOR_NAME as string | undefined)?.trim();
 const CONTACT = (import.meta.env.VITE_PRIVACY_EMAIL as string | undefined)?.trim();
-const UPDATED = "27 November 2026"; // change when the notice changes
+const UPDATED = "28 November 2026"; // change when the notice changes
 
 /** The privacy notice, as a sheet. Also at /privacy. */
 export function PrivacyNotice({ onClose }: { onClose(): void }) {
@@ -48,7 +48,7 @@ export function PrivacyNotice({ onClose }: { onClose(): void }) {
               name, phone number or advertising ID; it’s how we tell your data apart from other people’s.
             </li>
             <li>
-              <b>Your activity, only if you allow it.</b> The events you see, save, pass or move to later; opening an
+              <b>Your activity with this device’s ID, only if you allow it.</b> The events you see, save, pass or move to later; opening an
               event’s details; tapping its tickets, map, web page, share or calendar buttons; saying you’re going; and
               your answers to “Did you go?” and how it was. Each comes with the time, the category you were browsing,
               and whether you swiped or tapped. We also keep your latest choice for each event (saved, passed or
@@ -61,8 +61,13 @@ export function PrivacyNotice({ onClose }: { onClose(): void }) {
               the push service can’t read them.
             </li>
             <li>
-              <b>Counts with no ID at all:</b> how many people a day answer yes or no to sharing their activity, and
-              how many install the app.
+              <b>Counts with no ID at all.</b> Each time the app is opened (or opened again after half an hour away), we
+              add one to that hour’s count for your city, noting only whether you share your activity, don’t, or
+              haven’t been asked yet. Each time an event is seen, saved, passed, opened or tapped, we add to that
+              event’s count for the day. We also count how many people a day answer yes or no to sharing their
+              activity, and how many install the app. The app sends these without any ID, and we keep only the running
+              totals, not what each phone sent, so they can’t be linked to you. You can leave your phone out of them
+              in the Saved tab.
             </li>
             <li>
               <b>Cities you ask us to add:</b> the place, when you asked, and your device ID. We use these to count how
@@ -136,7 +141,8 @@ export function PrivacyNotice({ onClose }: { onClose(): void }) {
           <p>
             Until you delete it. Your activity, choices, city requests and suggestions stay on our servers until you tap{" "}
             <b>Delete my data</b> in the Saved tab. Reminder details stay until you turn reminders off or delete your
-            data, and we delete them ourselves if the push service tells us the address no longer works.
+            data, and we delete them ourselves if the push service tells us the address no longer works. The counts
+            with no ID are kept as totals; since they can’t be linked to you, they can’t be deleted for you.
           </p>
           <p>
             Delete your data before you uninstall the app or clear your browser’s data. The device ID lives in your
@@ -149,7 +155,10 @@ export function PrivacyNotice({ onClose }: { onClose(): void }) {
           <ul>
             <li>
               <b>Activity sharing</b> is off until you allow it, and you can switch it on or off at any time in the
-              Saved tab. Turning it off stops anything more being sent.
+              Saved tab. Turning it off stops anything more being sent with your device’s ID.
+            </li>
+            <li>
+              <b>Counts with no ID</b> include your visits and taps unless you switch them off in the Saved tab.
             </li>
             <li><b>Reminders</b> are off until you turn them on, and the switch in Saved turns them off again.</li>
             <li><b>See your data:</b> “Download my data” gives you everything we hold for this device.</li>
@@ -205,13 +214,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Asked once, on the Discover screen: nothing about what they do is recorded until they answer yes. */
+/** Asked once, on the Discover screen: nothing is sent with the device ID until they answer yes (track.ts). */
 export function ConsentBanner({ onAnswer, onReadMore }: { onAnswer(yes: boolean): void; onReadMore(): void }) {
   return (
     <PromptCard id="consent" title="Help improve the feed?" yes="Allow" no="No thanks"
       onYes={() => onAnswer(true)} onNo={() => onAnswer(false)}>
-      With your OK, the app sends what you see, save and tap, with a random ID for this device. No name, email or
-      precise location. You can change this any time in Saved.{" "}
+      Visits, and what’s seen, saved and tapped, are counted as totals with no ID. With your OK, the app also sends
+      what you do with a random ID for this device, to improve the feed. No name, email or precise location. You can
+      change both any time in Saved.{" "}
       <button type="button" className="inline-link" onClick={onReadMore}>Privacy notice</button>
     </PromptCard>
   );

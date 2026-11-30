@@ -50,7 +50,7 @@ async function checkDatabase(logger: Logger): Promise<void> {
 }
 
 /**
- * `npm run dev:web` without the Netlify CLI: answers /api/* with the functions in netlify/functions,
+ * `npm run dev:web` without the Netlify CLI: answers /api/* and /e/* with the functions in netlify/functions,
  * matched by their `config.path`. `npm run dev` (netlify dev) is the faithful version, with the
  * image CDN and Netlify's routing.
  */
@@ -62,7 +62,7 @@ function netlifyFunctionsDev(): Plugin {
       server.httpServer?.once("listening", () => void checkDatabase(server.config.logger));
       server.middlewares.use(async (req, res, next) => {
         const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
-        if (!pathname.startsWith("/api/")) return next();
+        if (!pathname.startsWith("/api/") && !pathname.startsWith("/e/")) return next(); // /e/: shared links' pages
         try {
           for (const file of readdirSync(FUNCTIONS_DIR).filter((f) => f.endsWith(".mts"))) {
             const mod = await server.ssrLoadModule(FUNCTIONS_DIR + file);

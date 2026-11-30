@@ -1,0 +1,328 @@
+// Social posts (Instagram's sizes), drawn from the events in the database:
+//   npm run posts -- [--prod] [--cities winnipeg,lagos] [--weekend 2026-12-04] [--skip evt_…,evt_…] [--first-week] [--out posts]
+//   npm run posts -- --og      redraws web/public/og.png, the picture in link previews when there's no event picture
+// The weekend is this week's (from Saturday on, next week's), or --weekend's.
+// For each city (all of them unless --cities): "This weekend in …", a carousel for Thursday (a cover, up to six picks,
+// an end slide), and "Tonight in …", a story for Friday. --first-week adds the brand's introductions for the other
+// days. Writes posts/<Monday>/: a folder per post (its slides, and caption.txt with the caption and alt text),
+// plan.md (the week, day by day) and index.html (everything at a glance; open it in a browser).
+// It only reads the database. Listings change: run it again on Thursday morning, and check each pick's listing.
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import type { ApiEvent } from "../shared/types.ts";
+import { cityFilter, liveCities, type CityInfo } from "../netlify/lib/cities.mts";
+import { closeDb, getDb } from "../netlify/lib/db.mts";
+import { clockText, dateBits, dayText, firstTime, priceLabel, rangeText } from "../netlify/lib/event-text.mts";
+import { toApiEvent, todayIn, withoutReplacedFilms, type EventDoc } from "../netlify/lib/models.mts";
+import { zonedTime } from "../netlify/lib/reminders.mts";
+import { popularityFor } from "../netlify/lib/stats.mts";
+import {
+  addDays, EMOJI, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, tonightCaption, tonightPicks, weekendAhead,
+  weekendCaption, weekendPicks,
+} from "./post-picks.mts";
+import {
+  artActions, artCities, artLookout, artSources, artStack, artSuggest, artSwipe, brandSlide, coverSlide, endSlide, esc,
+  ogImage, pickSlide, STORY, tonightStory, type Slide,
+} from "./post-slides.mts";
+import { useProdIfAsked } from "./prod.mts";
+import { openRenderer } from "./render.mts";
+
+const arg = (name: string) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+const flag = (name: string) => process.argv.includes(`--${name}`);
+const list = (name: string) => (arg(name) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+interface Post {
+  folder: string;   // "4-thu-weekend-lagos"
+  day: string;      // "2026-12-03"
+  title: string;
+  kind: string;     // "Carousel, 8 slides"
+  when: string;     // when to post it
+  slides: Slide[];
+  caption: string;  // "" for a story
+  notes: string[];
+}
+
+if (flag("og")) {
+  const r = await openRenderer();
+  const og = ogImage();
+  const out = new URL("../web/public/og.png", import.meta.url).pathname;
+  await r.shoot(og.html, og.width, og.height, out);
+  await r.close();
+  console.log(`Drew ${out}`);
+  process.exit(0);
+}
+
+const prod = useProdIfAsked();
+const db = await getDb();
+try {
+  const live = await liveCities(db);
+  const wanted = list("cities");
+  const unknown = wanted.filter((s) => !live.some((c) => c.slug === s));
+  if (unknown.length) throw new Error(`Not a city with a feed: ${unknown.join(", ")}. They are: ${live.map((c) => c.slug).join(", ")}`);
+  const cities = wanted.length ? wanted.map((s) => live.find((c) => c.slug === s)!) : live;
+  const home = cities[0];
+  const { fri, sun } = weekendAhead(arg("weekend") ?? todayIn(home.timezone));
+  const monday = addDays(fri, -4);
+  const day = (n: number) => addDays(monday, n);
+  const skip = new Set(list("skip"));
+  const out = resolve(arg("out") ?? "posts", monday);
+
+  /** "11 AM in Winnipeg · 6 PM in Lagos": one moment, in each city's time. */
+  const everywhere = (date: string, time: string) => {
+    const at = zonedTime(date, time, home.timezone);
+    const seen = new Set<string>();
+    return cities.filter((c) => !seen.has(c.timezone) && seen.add(c.timezone)).map((c) => {
+      const hm = new Intl.DateTimeFormat("en-GB", { timeZone: c.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+      return `${clockText(hm)} in ${c.name}`;
+    }).join(" · ");
+  };
+  const local = (c: CityInfo, date: string, time: string) => `${dayText(date, c.country)}, ${clockText(time)} in ${c.name}`;
+
+  const posts: Post[] = [];
+  for (const city of cities) {
+    const events = await eventsFor(city, fri, sun);
+    const picks = weekendPicks(events, fri, sun, 6, skip);
+    const tag = city.slug;
+    if (picks.length >= 3) posts.push(weekendPost(city, picks, fri, sun, day(3), local(city, day(3), "17:00"), `4-thu-weekend-${tag}`));
+    else console.warn(`${city.name}: only ${picks.length} picks for ${fri} to ${sun}, so no weekend post`);
+    const tonight = tonightPicks(events, fri, 3, skip);
+    if (tonight.length >= 2) posts.push(tonightPost(city, tonight, fri, local(city, fri, "16:00"), `5-fri-tonight-${tag}`));
+    else console.warn(`${city.name}: only ${tonight.length} picks for Friday evening, so no "Tonight" story`);
+  }
+  if (flag("first-week")) posts.push(...brandPosts(live, cities, day, everywhere));
+  posts.sort((a, b) => a.folder.localeCompare(b.folder));
+
+  // draw
+  mkdirSync(out, { recursive: true });
+  const r = await openRenderer();
+  try {
+    for (const p of posts) {
+      const dir = join(out, p.folder);
+      rmSync(dir, { recursive: true, force: true }); // a fresh run replaces the post, slides and all
+      mkdirSync(dir, { recursive: true });
+      for (const [i, s] of p.slides.entries()) await r.shoot(s.html, s.width, s.height, join(dir, `${i + 1}.png`));
+      writeFileSync(join(dir, "caption.txt"), captionFile(p));
+      console.log(`  ${p.folder}: ${p.slides.length} slide${p.slides.length === 1 ? "" : "s"}`);
+    }
+  } finally {
+    await r.close();
+  }
+  const source = prod ? "production" : `the ${db.databaseName} database`;
+  writeFileSync(join(out, "plan.md"), planFile(posts, monday, source, todayIn(home.timezone)));
+  writeFileSync(join(out, "index.html"), previewPage(posts, monday));
+  console.log(`\n${posts.length} posts for the week of ${monday}, from ${source}: ${out}\nOpen ${join(out, "index.html")} to see them all.`);
+} finally {
+  await closeDb();
+}
+
+/** The city's events on at some point from Friday to Sunday, as the feed has them. */
+async function eventsFor(city: CityInfo, fri: string, sun: string): Promise<ApiEvent[]> {
+  const docs = withoutReplacedFilms(await db.collection<EventDoc>("events").find({
+    city: cityFilter(city.slug),
+    status: "active",
+    visibleUntil: { $gte: zonedTime(fri, "00:00", city.timezone) },
+    start: { $lt: zonedTime(addDays(sun, 1), "00:00", city.timezone) },
+  }).toArray());
+  const popularity = await popularityFor(db, docs.map((d) => d._id));
+  return docs.map((d) => toApiEvent(d, popularity.get(d._id) ?? null));
+}
+
+/** A title short enough for a slide: whitespace tidied, cut at a word after 100 characters. */
+function shortTitle(t: string): string {
+  const s = t.replace(/\s+/g, " ").trim();
+  return s.length <= 100 ? s : `${s.slice(0, 100).replace(/\s+\S*$/, "")}…`;
+}
+
+function weekendPost(city: CityInfo, picks: ApiEvent[], fri: string, sun: string, date: string, when: string, folder: string): Post {
+  const n = picks.length + 2;
+  const dates = rangeText(fri, sun, city.country);
+  const slides = [
+    coverSlide({ kicker: "This weekend in", city: city.name, dates, swipe: `Swipe for ${picks.length} picks →`,
+      alt: `This weekend in ${city.name}, ${dates}: Meerkot's picks.` }),
+    ...picks.map((e, i) => pickSlide({
+      category: e.category, title: shortTitle(e.title), when: pickWhen(e, fri, city.country), place: pickPlace(e),
+      price: priceLabel(e, city.currency), day: dateBits(firstDayFrom(e, fri)),
+    }, i + 2, n, pickAlt(e, fri, city.country))),
+    endSlide({ headline: "There’s more on Meerkot", lead: `Swipe through everything on in ${city.name} this weekend, and save what you like.`,
+      cta: "Link in bio · free · no sign-up", i: n, n, alt: "There's more on Meerkot. Link in bio, free, no sign-up." }),
+  ];
+  return {
+    folder, day: date, title: `This weekend in ${city.name}`, kind: `Carousel, ${n} slides`, when, slides,
+    caption: weekendCaption(city, picks.map((e) => ({ ...e, title: shortTitle(e.title) })), fri, sun),
+    notes: [
+      "Check each pick's listing before posting (times and venues change). Leave one out with --skip and run it again:",
+      ...picks.map((e) => `${EMOJI[e.category] ?? "✨"} ${shortTitle(e.title)} (${e.id}): ${e.tickets?.url ?? e.url}`),
+      "Tag the venues and organizers that are on Instagram, in the photo and the caption: they often share it.",
+    ],
+  };
+}
+
+function tonightPost(city: CityInfo, picks: ApiEvent[], fri: string, when: string, folder: string): Post {
+  const items = picks.map((e) => ({
+    category: e.category, title: shortTitle(e.title), place: pickPlace(e) || city.name,
+    time: firstTime(e) ? clockText(firstTime(e)!) : null,
+  }));
+  return {
+    folder, day: fri, title: `Tonight in ${city.name}`, kind: "Story", when,
+    slides: [tonightStory({ city: city.name, day: dayText(fri, city.country), items,
+      alt: `Tonight in ${city.name}: ${items.map((it) => (it.time ? `${it.time}, ${it.title}` : it.title)).join("; ")}.` })],
+    caption: "",
+    notes: [
+      "Add a Link sticker to the app over the empty space at the bottom, and tag the venues.",
+      "Picks (check each listing):",
+      ...picks.map((e) => `${shortTitle(e.title)} (${e.id}): ${e.tickets?.url ?? e.url}`),
+      `For your own reference, as text: ${tonightCaption(city, picks, fri).replace(/\n/g, " / ")}`,
+    ],
+  };
+}
+
+// (declarations, not consts: the code at the top runs before a const down here would exist)
+function flagOf(country: string): string {
+  return String.fromCodePoint(...[...country.toUpperCase()].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
+}
+function countryName(code: string): string {
+  return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+}
+function andList(items: string[]): string {
+  return new Intl.ListFormat("en", { type: "conjunction" }).format(items);
+}
+
+/** The brand's own posts, for the first week: who we are, where we are, how it works, a question, organizers. */
+function brandPosts(live: CityInfo[], cities: CityInfo[], day: (n: number) => string, everywhere: (date: string, time: string) => string): Post[] {
+  const countries = [...new Set(live.map((c) => c.country))];
+  const groups = countries.map((code) => ({ code, country: countryName(code), cities: live.filter((c) => c.country === code).map((c) => c.name) }));
+  const tags = [...new Set(cities.flatMap((c) => hashtags(c).slice(1, 2)))]; // #WinnipegEvents, #LagosEvents
+  const general = ["#Meerkot", "#ThingsToDo", "#WhatsOn", ...tags].join(" ");
+  const where = andList(groups.map((g) => g.country));
+  const meet = [
+    brandSlide({ headline: "Meet Meerkot", lead: "We stand lookout for what’s on in your city, so you never miss a thing.", art: artLookout(700), i: 1, n: 5,
+      alt: "Meet Meerkot: we stand lookout for what's on in your city. The Meerkot meerkat standing on an orange sun." }),
+    brandSlide({ headline: "Everything on in your city, in one stack", lead: "Concerts, films, markets, theatre, parties and more.", art: artStack(), artHeight: 680, i: 2, n: 5,
+      alt: "Everything on in your city, in one stack: cards for music, markets and movies." }),
+    brandSlide({ headline: "Swipe right to save. Left to pass.", lead: "Up for the details. Down for later.", art: artSwipe(), artHeight: 730, i: 3, n: 5,
+      alt: "Swipe right to save, left to pass, up for the details, down for later." }),
+    brandSlide({ headline: "Found one? Make it a plan.", lead: "Tickets, your calendar or the group chat, in one tap.", art: artActions(), i: 4, n: 5,
+      alt: "Found one? Get tickets, add it to your calendar, or send it to the group chat." }),
+    brandSlide({ headline: "No sign-up. No ads. Just what’s on.", lead: `Free, in ${live.length} cities in ${where}. Link in bio.`, art: artLookout(560), i: 5, n: 5,
+      alt: `No sign-up, no ads, just what's on. Free in ${live.length} cities. Link in bio.` }),
+  ];
+  return [
+    {
+      folder: "1-mon-meet-meerkot", day: day(0), title: "Meet Meerkot", kind: "Carousel, 5 slides", when: everywhere(day(0), "11:00"), slides: meet,
+      caption: [
+        "Meet Meerkot 👀 We stand lookout for what’s on in your city: concerts, films, markets, theatre, parties and more, all in one stack.",
+        "Swipe right to save, left to pass. Tap in for tickets, add it to your calendar, or send it to the group chat.",
+        `No sign-up, no ads. Free in ${live.length} cities in ${where}. Link in bio.`,
+        general,
+      ].join("\n\n"),
+      notes: ["Pin this post to the top of the profile once it's up."],
+    },
+    {
+      folder: "2-tue-cities", day: day(1), title: "Where we’re on the lookout", kind: "Single image", when: everywhere(day(1), "11:00"),
+      slides: [brandSlide({ headline: "Where we’re on the lookout", lead: "Not on the list? Search for your city in the app and ask for it.",
+        art: artCities(groups), alt: `The cities on Meerkot: ${groups.map((g) => `${g.country}: ${g.cities.join(", ")}`).join(". ")}.` })],
+      caption: [
+        `Where we’re on the lookout 👀 ${live.length} cities so far, and growing:`,
+        groups.map((g) => `${flagOf(g.code)} ${g.cities.join(", ")}`).join("\n"),
+        "Not on the list? Search for your city in Meerkot and ask for it. We’ll start looking. Link in bio.",
+        general,
+      ].join("\n\n"),
+      notes: ["Ask people to tag a friend in a city on the list."],
+    },
+    {
+      folder: "3-wed-every-6-hours", day: day(2), title: "We check every 6 hours", kind: "Single image", when: everywhere(day(2), "11:00"),
+      slides: [brandSlide({ headline: "We check every 6 hours. You just swipe.", lead: "Ticket sites, venues, cinemas and listings, gathered into one stack.",
+        art: artSources(), alt: "We check every 6 hours, you just swipe: ticket sites, venues, cinemas, event listings and your suggestions." })],
+      caption: [
+        "Ever spent an hour going through five sites to find something to do? 🙋",
+        "We check ticket sites, venues, cinemas and event listings every 6 hours and put it all in one stack for your city. You just swipe.",
+        "Know of something we missed? Tap + in the app and send us the link. Link in bio.",
+        general,
+      ].join("\n\n"),
+      notes: [],
+    },
+    {
+      folder: "6-sat-weekend-plans", day: day(5), title: "Big plans this weekend?", kind: "Story", when: everywhere(day(5), "11:00"),
+      slides: [brandSlide({ headline: "Big plans this weekend?", lead: "Tell us where you’re headed.", art: artLookout(520), size: STORY, padTop: 230,
+        alt: "Big plans this weekend? Tell us where you're headed." })],
+      caption: "",
+      notes: ["Add a Question sticker in the space under the headline: “Where are you going this weekend?”",
+        "Share the best answers to your story (with permission) and tag the events."],
+    },
+    {
+      folder: "7-sun-organizers", day: day(6), title: "Running an event?", kind: "Single image", when: everywhere(day(6), "11:00"),
+      slides: [brandSlide({ headline: "Running an event? Get it in the stack.", lead: "Tap + in Meerkot and send us the link. We check it and add it, free.",
+        art: artSuggest(), alt: "Running an event? Tap plus in Meerkot and send us the link. We check it and add it, free." })],
+      caption: [
+        "Running an event, a market, a show or a night out? 🎤 Get it in front of people looking for something to do.",
+        "Tap + in Meerkot and paste the link to your event: a ticket page, your website or an Instagram post. We check it and, if it fits, add it to your city’s stack. Free.",
+        "Know an organizer who should see this? Tag them 👇",
+        `#Meerkot #EventOrganizers ${tags.join(" ")}`,
+      ].join("\n\n"),
+      notes: ["Send this post to organizers you know, directly."],
+    },
+  ];
+}
+
+function captionFile(p: Post): string {
+  return [
+    `${p.title}: ${p.kind}. Post ${p.when}.`,
+    p.caption ? `CAPTION\n\n${p.caption}` : "No caption: it's a story.",
+    `ALT TEXT (Advanced settings → Accessibility)\n\n${p.slides.map((s, i) => `${i + 1}. ${s.alt}`).join("\n")}`,
+    p.notes.length ? `NOTES\n\n${p.notes.map((n) => `- ${n}`).join("\n")}` : "",
+  ].filter(Boolean).join("\n\n") + "\n";
+}
+
+function planFile(posts: Post[], monday: string, source: string, made: string): string {
+  const days = [...new Set(posts.map((p) => p.day))].sort();
+  return `# Meerkot posts, week of ${dayText(monday, "CA")}
+
+Made ${made} from ${source}. Open index.html to see every slide.
+Listings change: run \`npm run posts\` again on Thursday morning, then check each pick's listing before posting.
+
+${days.map((d) => posts.filter((p) => p.day === d).map((p) => `## ${dayText(d, "CA")}: ${p.title}
+
+- **What:** ${p.kind}, in \`${p.folder}/\`
+- **When:** ${p.when}
+${p.caption ? `\n${p.caption.split("\n").map((l) => `> ${l}`).join("\n")}\n` : ""}${p.notes.map((n) => `- ${n}`).join("\n")}
+`).join("\n")).join("\n")}
+## All week
+
+- Reply to every comment and DM the same day, in the meerkat's voice: curious, warm, a little nosy.
+- Reshare anyone who posts about an event they found on Meerkot.
+- Reel idea: a screen recording of swiping through this weekend in one city, 10 to 15 seconds, with a trending sound
+  and the text "POV: you finally have weekend plans".
+`;
+}
+
+function previewPage(posts: Post[], monday: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Meerkot posts, week of ${monday}</title>
+<style>
+  body { margin: 0; padding: 32px; background: #FCEDD5; color: #3C1A0D; font: 15px/1.45 system-ui, sans-serif; }
+  h1 { margin: 0 0 24px; } section { margin: 0 0 40px; padding: 24px; background: #fff; border: 2px solid #3C1A0D; border-radius: 20px; }
+  h2 { margin: 0 0 4px; } .meta { margin: 0 0 16px; color: #6B4A3A; }
+  .slides { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+  .slides img { height: 420px; border: 2px solid #3C1A0D; border-radius: 12px; }
+  pre { white-space: pre-wrap; background: #FCEDD5; padding: 16px; border-radius: 12px; font: inherit; }
+  button { font: inherit; font-weight: 700; padding: 6px 14px; border: 2px solid #3C1A0D; border-radius: 999px; background: #F39A4E; cursor: pointer; }
+  ul { padding-left: 20px; } li { overflow-wrap: anywhere; }
+</style></head><body>
+<h1>Meerkot posts, week of ${esc(monday)}</h1>
+${posts.map((p) => `<section>
+  <h2>${esc(dayText(p.day, "CA"))}: ${esc(p.title)}</h2>
+  <p class="meta">${esc(p.kind)} · post ${esc(p.when)} · <code>${esc(p.folder)}/</code></p>
+  <div class="slides">${p.slides.map((s, i) => `<img src="${esc(p.folder)}/${i + 1}.png" alt="${esc(s.alt)}" loading="lazy">`).join("")}</div>
+  ${p.caption ? `<p><button type="button" data-copy>Copy caption</button></p><pre>${esc(p.caption)}</pre>` : ""}
+  ${p.notes.length ? `<ul>${p.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+</section>`).join("\n")}
+<script>
+  for (const b of document.querySelectorAll("[data-copy]")) b.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(b.closest("section").querySelector("pre").textContent);
+    b.textContent = "Copied";
+  });
+</script>
+</body></html>`;
+}

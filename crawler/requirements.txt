@@ -1,3 +1,4 @@
 # events.py itself needs only the standard library; these are for load_to_mongo.py
 pymongo>=4.7,<5
 tzdata  # time-zone rules for zoneinfo where the system has none
+anthropic>=2.14,<3  # classify.py: categories and places from Claude (optional: needs ANTHROPIC_API_KEY)

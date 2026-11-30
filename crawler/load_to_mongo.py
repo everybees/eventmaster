@@ -12,11 +12,14 @@ fails and GitHub notifies you.
   MONGODB_URI=mongodb+srv://… python3 crawler/load_to_mongo.py --city calgary
   python3 crawler/load_to_mongo.py --dry-run      # crawl and print a sample; no database needed
 
-Needs pymongo (pip install -r crawler/requirements.txt), except for --dry-run.
+Needs pymongo (pip install -r crawler/requirements.txt), except for --dry-run. With ANTHROPIC_API_KEY set, new or
+changed events are classified by Claude (crawler/classify.py): a better category, and events that aren't in the city
+kept out of its feed.
 """
 import argparse, collections, json, os, re, sys, time
 from datetime import datetime, timedelta, timezone
 
+import classify as C
 import events as E
 
 DEFAULT_DB = "wpg_events"
@@ -173,13 +176,19 @@ def add_ticket_links(selected, known, now, delay):
     return fetched
 
 
-def load(db, docs, source_counts, report, run_start, city=E.DEFAULT_CITY):
+def known_classifications(db, docs):
+    """The classifications stored with this crawl's events: {id: the `ai` field}."""
+    return {d["_id"]: d["ai"] for d in db.events.find({"_id": {"$in": [d["_id"] for d in docs]}, "ai": {"$exists": True}},
+                                                       {"ai": 1})}
+
+
+def load(db, docs, source_counts, report, run_start, city=E.DEFAULT_CITY, classified=None):
     """Upsert one city's documents, mark its long-missing events removed, and record the run.
-    Returns the run document."""
+    Returns the run document. A document classified as somewhere else keeps status "elsewhere": stored, not listed."""
     from pymongo import UpdateOne
     ops = [UpdateOne({"_id": d["_id"]},
                      {"$set": {**{k: v for k, v in d.items() if k != "_id"},
-                               "status": "active", "lastSeen": run_start, "missedRuns": 0},
+                               "status": d.get("status", "active"), "lastSeen": run_start, "missedRuns": 0},
                       "$setOnInsert": {"firstSeen": run_start}},
                      upsert=True)
            for d in docs]
@@ -219,6 +228,8 @@ def load(db, docs, source_counts, report, run_start, city=E.DEFAULT_CITY):
         "errors": [r.strip().lstrip("! ") for r in report if r.strip().startswith("!")],
         "status": "partial" if not healthy else ("alert" if dropped or failed else "ok"),
     }
+    if classified:
+        run["classified"] = classified
     db.runs.insert_one(run)
     return run
 
@@ -233,6 +244,7 @@ def main():
     ap.add_argument("--pages", type=int, default=2, help="pages per paginated source (default 2)")
     ap.add_argument("--delay", type=float, default=1.5, help="seconds between requests")
     ap.add_argument("--dry-run", action="store_true", help="crawl and print a sample; don't touch the database")
+    ap.add_argument("--no-classify", action="store_true", help="keep the keyword rules' categories (no Claude)")
     ap.add_argument("--skip-ticket-links", action="store_true",
                     help="don't fetch AllEvents event pages for their ticket links (a quicker run)")
     args = ap.parse_args()
@@ -275,13 +287,20 @@ def main():
             fetched = add_ticket_links(selected, known, run_start, a.delay)
             report.append(f"  AllEvents ticket links: {fetched} event pages checked")
         docs = build_docs(selected)
+        classified = None
+        if db is not None and not args.no_classify:
+            # warnings go to stderr, not the report: a report line starting with "!" means a broken source
+            classified = C.apply(docs, known_classifications(db, docs), E.CITIES[E.CITY], run_start,
+                                 log=lambda m: print(m, file=sys.stderr))
+            report.append(C.report_line(classified))
+            report += [f"    Not in {E.CITY_NAME}, so not listed: {t}" for t in classified["elsewhere"]]
         print("Sources:\n" + "\n".join(report))
         print(f"\n{len(docs)} events to load")
         if db is None:
             if docs:
                 print(json.dumps(docs[0], default=str, indent=2, ensure_ascii=False))
             return 0
-        run = load(db, docs, source_counts, report, run_start, E.CITY)
+        run = load(db, docs, source_counts, report, run_start, E.CITY, classified)
         if requested:
             status = mark_requested_city(db, E.CITY, run)
     finally:

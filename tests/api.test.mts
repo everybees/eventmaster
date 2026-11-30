@@ -18,6 +18,7 @@ import { closeDb, getDb } from "../netlify/lib/db.mts";
 import { setupIndexes } from "../netlify/lib/indexes.mts";
 import { soonestShowtimes, toApiEvent, todayIn, withoutReplacedFilms, type EventDoc } from "../netlify/lib/models.mts";
 import { ticketsFor } from "../netlify/lib/tickets.mts";
+import { clockText, dayText, priceLabel, rangeText, whenText } from "../netlify/lib/event-text.mts";
 import eventsFn from "../netlify/functions/events.mts";
 import eventFn from "../netlify/functions/event.mts";
 import citiesFn from "../netlify/functions/cities.mts";
@@ -27,6 +28,8 @@ import placesFn from "../netlify/functions/places.mts";
 import cityRequestsFn from "../netlify/functions/city-requests.mts";
 import remindersFn from "../netlify/functions/reminders.mts";
 import tallyFn from "../netlify/functions/tally.mts";
+import countsFn from "../netlify/functions/counts.mts";
+import shareFn, { shareDescription } from "../netlify/functions/share.mts";
 import suggestionsFn from "../netlify/functions/suggestions.mts";
 import { cleanLink, linkKey, type SuggestionDoc } from "../netlify/lib/suggestions.mts";
 import { computeStats, MIN_PEOPLE } from "../netlify/lib/stats.mts";
@@ -132,6 +135,75 @@ describe("GET /api/events/:id", () => {
     assert.equal(((await ok.json()) as { title: string }).title, `Event ${ID.film}`);
     assert.equal((await eventFn(get("/api/events/evt_ffffffffffffffff"), ctx({ id: "evt_ffffffffffffffff" }))).status, 404);
     assert.equal((await eventFn(get("/api/events/nope"), ctx({ id: "nope" }))).status, 400);
+  });
+});
+
+describe("GET /e/:id (a shared link)", () => {
+  const meta = (html: string, prop: string) =>
+    new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)">`).exec(html)?.[1];
+
+  test("previews the event for link previews, and sends people on to the app with it open", async () => {
+    const res = await shareFn(get(`/e/${ID.music}`), ctx({ id: ID.music }));
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type") ?? "", /^text\/html/);
+    assert.match(res.headers.get("netlify-cdn-cache-control") ?? "", /s-maxage/);
+    const html = await res.text();
+    assert.equal(meta(html, "og:title"), `Event ${ID.music}`);
+    assert.equal(meta(html, "og:url"), `${BASE}/e/${ID.music}`);
+    assert.equal(meta(html, "og:image"), "https://img.example/x.jpg");
+    assert.equal(meta(html, "og:description"), "Tue, Nov 24 · 7 PM · Park Theatre, Winnipeg · $25");
+    assert.equal(meta(html, "twitter:card"), "summary_large_image");
+    assert.ok(html.includes(`location.replace("/?event=${ID.music}&from=share")`));
+    assert.ok(html.includes(`href="/?event=${ID.music}&amp;from=share"`), "a plain link too, for scripts off");
+  });
+
+  test("escapes what the listing says, and falls back to the logo picture", async () => {
+    const id = "evt_00000000000000aa";
+    await db.collection<EventDoc>("events").insertOne(eventDoc(id, {
+      city: "lagos", title: `Jazz "Night" <script>alert(1)</script> & more`, image: null, cost: "Free",
+      price: { text: "", free: true }, venue: { name: "Freedom Park", address: "" },
+      startLocal: "2026-12-05T19:30", times: ["19:30"],
+    }));
+    try {
+      const html = await (await shareFn(get(`/e/${id}`), ctx({ id }))).text();
+      assert.ok(!html.includes("<script>alert"), "no markup from the listing");
+      assert.equal(meta(html, "og:title"), "Jazz &quot;Night&quot; &lt;script&gt;alert(1)&lt;/script&gt; &amp; more");
+      assert.equal(meta(html, "og:image"), `${BASE}/og.png`);
+      assert.equal(meta(html, "og:description"), "Sat 5 Dec · 7:30 PM · Freedom Park, Lagos · Free", "day first outside North America");
+    } finally {
+      await db.collection<EventDoc>("events").deleteOne({ _id: id });
+    }
+  });
+
+  test("an unknown or malformed event is a 404 page that goes to the app; only GET", async () => {
+    for (const id of ["evt_ffffffffffffffff", "nope"]) {
+      const res = await shareFn(get(`/e/${id}`), ctx({ id }));
+      assert.equal(res.status, 404);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      assert.ok((await res.text()).includes(`location.replace("/")`));
+    }
+    const post = await shareFn(new Request(`${BASE}/e/${ID.music}`, { method: "POST" }), ctx({ id: ID.music }));
+    assert.equal(post.status, 405);
+  });
+
+  test("dates, times and prices read the way people write them there", () => {
+    const now = new Date("2026-12-01T12:00:00Z");
+    const wpg = { slug: "winnipeg", name: "Winnipeg", region: "MB", country: "CA", timezone: "America/Winnipeg", currency: "CAD", lat: 0, lon: 0 };
+    assert.equal(dayText("2026-12-05", "CA"), "Sat, Dec 5");
+    assert.equal(dayText("2026-12-05", "NG"), "Sat 5 Dec");
+    assert.deepEqual([rangeText("2026-12-04", "2026-12-06", "CA"), rangeText("2026-11-30", "2026-12-02", "MT")],
+      ["Dec 4–6", "30 Nov – 2 Dec"]);
+    assert.deepEqual(["00:00", "09:05", "12:00", "19:30"].map(clockText), ["12 AM", "9:05 AM", "12 PM", "7:30 PM"]);
+    const e = toApiEvent(eventDoc(ID.music, { startLocal: "2026-12-05", times: [], allDay: true }));
+    assert.equal(whenText(e, "CA", "2026-12-01"), "Sat, Dec 5", "a date-only listing has no time");
+    const run = toApiEvent(eventDoc(ID.music, { startLocal: "2026-11-20", endLocal: "2026-12-06" }));
+    assert.equal(whenText(run, "CA", "2026-12-01"), "Until Sun, Dec 6");
+    const film = toApiEvent(eventDoc(ID.film, { showtimes: [
+      { cinema: "A", address: "", date: "2026-12-05", times: ["19:00"] }, { cinema: "B", address: "", date: "2026-12-05", times: ["20:00"] }] }));
+    assert.equal(shareDescription({ ...film, startLocal: "2026-12-04" }, wpg, now), "Opens Fri, Dec 4 · 2 cinemas in Winnipeg · $25");
+    const price = (text: string, currency: string | null = null) => priceLabel({ cost: "Paid", price: { text, free: false, currency } }, "NGN");
+    assert.deepEqual([price("5000–10000"), price("25", "USD"), price("Paid"), price("By donation")],
+      ["₦5,000–₦10,000", "US$25", null, "By donation"]);
   });
 });
 
@@ -254,6 +326,7 @@ describe("POST /api/interactions and /api/me", () => {
     const stored = await db.collection("interactions").find({ deviceId }).toArray();
     assert.equal(stored.length, 2);
     assert.equal(stored[0].category, "Music & Concerts");
+    assert.equal(stored[0].city, "winnipeg"); // copied from the event, like the category
   });
 
   test("rejects unknown events and malformed items, and bad batches outright", async () => {
@@ -470,6 +543,56 @@ describe("POST /api/tally", () => {
     assert.equal((await tallyFn(post("/api/tally", { tally: "deviceId" }), ctx())).status, 400);
     const today = await db.collection("tallies").findOne({ _id: new Date().toISOString().slice(0, 10) as never });
     assert.deepEqual(Object.keys(today ?? {}).sort(), ["_id", "consent_yes"]);
+  });
+});
+
+describe("POST /api/counts", () => {
+  const send = (body: unknown) => countsFn(post("/api/counts", body), ctx());
+  // summed over the hourly documents, so a test that runs across the hour still adds up
+  const hourly = async (city: string, field: "visits" | "taps") => {
+    const total: Record<string, number> = {};
+    for (const d of await db.collection("tallies").find({ _id: { $regex: "^h\\|" } as never, city }).toArray()) {
+      for (const [k, n] of Object.entries(d[field] ?? {})) total[k] = (total[k] ?? 0) + (n as number);
+    }
+    return total;
+  };
+
+  test("a visit adds one to its hour and city, by the visitor's answer, with nothing about who", async () => {
+    assert.equal((await send({ visit: { city: "calgary", sharing: "no" } })).status, 204);
+    await send({ visit: { city: "calgary", sharing: "unasked" } });
+    await send({ visit: { city: null, sharing: "yes" } });       // no city picked yet
+    await send({ visit: { city: "atlantis", sharing: "yes" } }); // not a city we have
+    assert.deepEqual(await hourly("calgary", "visits"), { no: 1, unasked: 1 });
+    assert.deepEqual(await hourly("none", "visits"), { yes: 2 });
+    const doc = await db.collection("tallies").findOne({ city: "calgary" });
+    assert.deepEqual(Object.keys(doc ?? {}).sort(), ["_id", "city", "hour", "visits"]);
+    assert.match(String(doc?._id), /^h\|\d{4}-\d{2}-\d{2}T\d{2}\|calgary$/);
+  });
+
+  test("taps add to the hour's totals and to each event's day, with the event's city and category", async () => {
+    const res = await send({ taps: [[ID.music, "view", 3], [ID.music, "save", 1], [ID.calgary, "view", 2], [ID.music, "view", 1],
+      ["evt_00000000000000ff", "view", 5]] }); // an event we don't have
+    assert.equal(res.status, 204);
+    assert.deepEqual(await hourly("winnipeg", "taps"), { view: 4, save: 1 });
+    assert.deepEqual(await hourly("calgary", "taps"), { view: 2 });
+    const music = await db.collection("tallies").findOne({ eventId: ID.music });
+    assert.deepEqual([music?.city, music?.category, music?.taps], ["winnipeg", "Music & Concerts", { view: 4, save: 1 }]);
+    assert.match(String(music?._id), new RegExp(`^e\\|\\d{4}-\\d{2}-\\d{2}\\|${ID.music}$`));
+    assert.equal(await db.collection("tallies").countDocuments({ eventId: "evt_00000000000000ff" }), 0);
+  });
+
+  test("turns away what isn't counts", async () => {
+    const status = async (body: unknown) => (await send(body)).status;
+    assert.equal(await status("not json"), 400);
+    assert.equal(await status([]), 400);
+    assert.equal(await status({ visit: { city: "calgary", sharing: "maybe" } }), 400);
+    assert.equal(await status({ visit: { city: 7, sharing: "yes" } }), 400);
+    assert.equal(await status({ taps: [[ID.music, "stare", 1]] }), 400);
+    assert.equal(await status({ taps: [[ID.music, "view", 0]] }), 400);
+    assert.equal(await status({ taps: [[ID.music, "view", 101]] }), 400);
+    assert.equal(await status({ taps: [["../x", "view", 1]] }), 400);
+    assert.equal(await status({ taps: Array.from({ length: 201 }, () => [ID.music, "view", 1]) }), 400);
+    assert.equal((await countsFn(get("/api/counts"), ctx())).status, 405);
   });
 });
 

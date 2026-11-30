@@ -24,13 +24,26 @@ import {
   turnOnReminders,
 } from "./reminders.ts";
 import { useSwipeStore } from "./store.ts";
-import { clearQueue, consent, setConsent, track, type Consent } from "./track.ts";
+import { clearQueue, consent, countMe, setConsent, setCountMe, track, type Consent } from "./track.ts";
 
 const STATE_FOR: Record<Decision, SwipeState> = { save: "saved", pass: "passed", later: "later" };
 const VERB: Record<Decision, string> = { save: "Saved", pass: "Passed on", later: "Moved to the back:" };
 const HINT = "Drag the card: ← pass · save → · ↑ details · ↓ later";
 const KEYS: Record<string, Decision | undefined> = { ArrowLeft: "pass", ArrowRight: "save", ArrowDown: "later" };
 const SHARED = ["share_url", "share_text", "share_title"]; // the manifest's share_target (vite.config.ts)
+
+/**
+ * A link to one event: /?event=evt_…&from=reminder (a reminder), /?event=…&from=share (a shared link, via its
+ * preview page, netlify/functions/share.mts), or /e/evt_… itself when the installed app's cache answers it.
+ */
+function linkedEvent(): { id: string; via: Via } | null {
+  const q = new URLSearchParams(location.search);
+  const path = /^\/e\/(evt_[0-9a-f]{16})\/?$/.exec(location.pathname)?.[1];
+  const id = q.get("event") ?? path;
+  if (!id) return null;
+  const from = q.get("from");
+  return { id, via: from === "reminder" ? "reminder" : from === "share" || path ? "link" : "tap" };
+}
 
 /** A link another app shared to this one (Android's share sheet), to suggest as an event. */
 function sharedLink(): { link: string } | null {
@@ -42,7 +55,8 @@ function sharedLink(): { link: string } | null {
 export function App() {
   const [city, setCity] = useState<string | null>(savedCity);
   const [cities, setCities] = useState<City[] | null>(cachedCities);
-  const [picking, setPicking] = useState(() => savedCity() === null); // first visit: ask where they are
+  // first visit: ask where they are, unless a link to an event brought them (its city is theirs then)
+  const [picking, setPicking] = useState(() => savedCity() === null && !linkedEvent());
   const [requested, setRequested] = useState(requestedCities);
   const [events, setEvents] = useState<ApiEvent[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -52,6 +66,7 @@ export function App() {
   const [open, setOpen] = useState<ApiEvent | null>(null);
   const [toast, setToast] = useState("");
   const [sharing, setSharing] = useState<Consent>(consent);
+  const [counted, setCounted] = useState(countMe); // in the counts with no ID
   const [privacyOpen, setPrivacyOpen] = useState(() => location.pathname.replace(/\/$/, "") === "/privacy");
   const [suggesting, setSuggesting] = useState(sharedLink);
   const [remindersOn, setRemindersOn] = useState(() => reminderPref());
@@ -125,16 +140,21 @@ export function App() {
     if (SHARED.some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, "", "/");
   }, []);
 
-  // a reminder's link: /?event=evt_…&from=reminder opens that event
+  // a link to one event (a reminder, a shared link) opens it; someone new gets that event's city
   useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    const id = q.get("event");
-    if (!id) return;
+    const linked = linkedEvent();
+    if (!linked) return;
     history.replaceState(null, "", "/");
-    const via: Via = q.get("from") === "reminder" ? "reminder" : "tap";
-    fetchEvent(id).then(
-      (e) => { setOpen(e); track("details", e.id, { via }); },
-      (err: Error) => say(err.message),
+    fetchEvent(linked.id).then(
+      (e) => {
+        if (!savedCity()) pickCity(e.city);
+        setOpen(e);
+        track("details", e.id, { via: linked.via });
+      },
+      (err: Error) => {
+        say(err.message);
+        if (!savedCity()) setPicking(true);
+      },
     );
   }, []);
 
@@ -233,6 +253,12 @@ export function App() {
   function answerConsent(yes: boolean) {
     setConsent(yes);
     setSharing(consent());
+    setCounted(countMe()); // someone asked again after an old "no" is counted from their answer
+  }
+
+  function changeCounted(on: boolean) {
+    setCountMe(on);
+    setCounted(countMe());
   }
 
   function closePrivacy() {
@@ -383,6 +409,7 @@ export function App() {
           going={store.going}
           answers={store.answers}
           sharing={sharing === "yes"}
+          counted={counted}
           reminders={{ on: remindersOn === "on", support, available: canRemind }}
           onOpen={(e) => openDetails(e, "list")}
           onRemove={unsave}
@@ -390,6 +417,7 @@ export function App() {
           onRate={rate}
           onRemindersChange={(on) => void reminders(on)}
           onSharingChange={answerConsent}
+          onCountedChange={changeCounted}
           onPrivacy={() => setPrivacyOpen(true)}
           onDownloadData={downloadData}
           onDeleteData={deleteData}

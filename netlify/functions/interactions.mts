@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { MongoBulkWriteError, type AnyBulkWriteOperation, type Collection, type Db } from "mongodb";
+import { DEFAULT_CITY } from "../lib/cities.mts";
 import { getDb } from "../lib/db.mts";
 import { error, handler, json } from "../lib/http.mts";
 import type { EventDoc, InteractionDoc, StateDoc } from "../lib/models.mts";
@@ -29,10 +30,10 @@ export default handler(async (req) => {
   // only interactions with events we know about (also keeps junk out)
   const ids = [...new Set(batch.items.map((i) => i.eventId))];
   const events = await db.collection<EventDoc>("events")
-    .find({ _id: { $in: ids } }, { projection: { category: 1 } })
+    .find({ _id: { $in: ids } }, { projection: { category: 1, city: 1 } })
     .toArray();
-  const category = new Map(events.map((e) => [e._id, e.category]));
-  const items = batch.items.filter((i) => category.has(i.eventId));
+  const byId = new Map(events.map((e) => [e._id, e]));
+  const items = batch.items.filter((i) => byId.has(i.eventId));
 
   if (items.length) {
     const receivedAt = new Date();
@@ -42,7 +43,8 @@ export default handler(async (req) => {
       userId: null,
       eventId: i.eventId,
       action: i.action,
-      category: category.get(i.eventId)!,
+      category: byId.get(i.eventId)!.category,
+      city: byId.get(i.eventId)!.city ?? DEFAULT_CITY,
       context: i.context,
       at: i.at,
       receivedAt,

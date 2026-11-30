@@ -41,6 +41,7 @@ export interface InteractionDoc {
   eventId: string;
   action: Action;
   category: string;         // copied from the event, so stats outlive the event document
+  city?: string;            // copied from the event too; absent on interactions stored before (scripts/usage.mts)
   context: InteractionContext;
   at: Date;                 // device time
   receivedAt: Date;
