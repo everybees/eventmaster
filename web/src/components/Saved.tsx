@@ -4,7 +4,7 @@ import { styleFor } from "../categories.ts";
 import { cityName } from "../city.ts";
 import { dateParts, endedAt } from "../format.ts";
 import { Brand } from "./Brand.tsx";
-import { IconX } from "./icons.tsx";
+import { IconChevronDown, IconX } from "./icons.tsx";
 
 /** How long after an event "Did you go?" is asked (the server keeps events this long to record the answer). */
 const ASK_FOR_MS = 30 * 24 * 3_600_000;
@@ -129,7 +129,19 @@ export function Saved(p: Props) {
         </section>
       ))}
 
-      <section className="privacy" aria-label="Reminders and privacy">
+      {/* closed until wanted, so the list has the room; the summary line says how things stand */}
+      <details className="privacy settings">
+        <summary>
+          <span className="settings-head">
+            <span className="settings-title">Settings and privacy</span>
+            <span className="settings-state">
+              {[sharing ? "Sharing on" : "Sharing off", counted ? "counted with no ID" : "not counted",
+                reminders.on && "reminders on"].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          <IconChevronDown size={20} />
+        </summary>
+        <div className="settings-body">
         {reminders.available && reminders.support === "yes" && (
           <label className="toggle">
             <input type="checkbox" checked={reminders.on} onChange={(e) => p.onRemindersChange(e.target.checked)} />
@@ -161,10 +173,12 @@ export function Saved(p: Props) {
         </label>
         <div className="privacy-links">
           <button type="button" className="text-btn plain" onClick={p.onPrivacy}>Privacy notice</button>
+          <a className="text-btn plain" href="/about">About Meerkot</a>
           <button type="button" className="text-btn plain" onClick={p.onDownloadData}>Download my data</button>
           <button type="button" className="text-btn" onClick={p.onDeleteData}>Delete my data</button>
         </div>
-      </section>
+        </div>
+      </details>
     </div>
   );
 }

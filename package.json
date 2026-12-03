@@ -19,6 +19,7 @@
     "dashboard": "node --env-file-if-exists=.env scripts/dashboard.mts",
     "dashboard:prod": "node --env-file-if-exists=.env scripts/dashboard.mts --prod",
     "posts": "node --env-file-if-exists=.env scripts/posts.mts",
+    "blog:draft": "node --env-file-if-exists=.env scripts/blog-draft.mts",
     "job:stats": "node --env-file-if-exists=.env scripts/jobs.mts stats",
     "job:reminders": "node --env-file-if-exists=.env scripts/jobs.mts reminders"
   },
@@ -39,6 +40,7 @@
     "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^6.3.0",
     "ajv": "^8.20.0",
+    "marked": "^18.4.0",
     "mongodb-memory-server": "^11.4.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

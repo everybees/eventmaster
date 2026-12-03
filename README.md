@@ -34,6 +34,8 @@ GitHub Actions, every 6 h ──► crawler/ (Python) ──► MongoDB Atlas �
 | `crawler/suggestions.py` | Reviews the events people suggest, and adds the good ones |
 | `netlify/functions/` | `events`, `event`, `cities`, `interactions`, `me`, `share` (a shared link's page)… (one file per endpoint) |
 | `netlify/lib/` | Database connection, validation, document types, index definitions |
+| `blog/` | The blog's articles, one folder per city, and their pictures (`blog/images`) |
+| `pages/about.md` | The about page's “Who’s behind it” and contact email |
 | `shared/` | `types.ts` and `event.schema.json`: the event shape the crawler, API and app agree on; `cities.json`: the cities and their sources |
 | `web/` | The PWA |
 | `scripts/` | `db-local` (a throwaway local MongoDB), `setup-db` (create indexes), `dashboard` and `metrics` (how people use the app), `posts` (social posts) |
@@ -301,6 +303,155 @@ npm run posts -- --og                                                # redraws w
 - **It only reads the database.** Listings change, so run it again on Thursday morning and check each pick's
   listing; the notes link to them.
 
+## Blog
+
+Articles that bring people in from search and send them to swipe: each city's weekend roundup, and guides. The app
+stays the product: every pick in an article is a card that saves into the app, and every article ends with "Start
+swiping in Winnipeg".
+
+| Address | What |
+|---|---|
+| `/blog` | The front page: the newest article, this weekend in other cities, a shelf for each series, guides |
+| `/blog/winnipeg` | A city's articles |
+| `/blog/winnipeg/this-weekend` | The city's newest weekend roundup, at the same address every week |
+| `/blog/winnipeg/weekend-2026-12-04` | That weekend's roundup, kept when the next one is up |
+| `/blog/winnipeg/christmas-2026` | A guide: here, the festive series' (`detty-december-2026` in Nigeria) |
+| `/blog/winnipeg/dunesday` | Dunesday: Dune: Part Three and Avengers: Doomsday, December 18, 2026 |
+| `/blog/rss.xml`, `/sitemap.xml`, `/robots.txt` | For feed readers and search engines |
+
+Lagos, Portugal (`lagos-pt` in the app) is `lagos-portugal` in blog addresses.
+
+**A weekend roundup:**
+
+```sh
+npm run blog:draft -- --cities winnipeg,lagos   # this weekend's, from the local database (--prod: production's)
+npm run dev:web                                 # then http://localhost:5173/blog
+```
+
+- **The draft:** `blog/<city>/weekend-<Friday>.md`, with:
+  - up to 14 picks as event cards, sorted by interest ("For the movie lovers", "For the night owls"…): 2 films in
+    cinemas (new ones at many cinemas first) and a screening or film night, then the outings, the best of each kind;
+  - the house opening and sign-off (below), the app's panel, and questions people search for ("What movies are
+    showing in Winnipeg this weekend?");
+  - its share picture in `blog/images`;
+  - `[gaps like this]` where a person writes: an opening line, and a line or two on each pick.
+- **Publishing it:** fill the gaps, check each listing, set `draft: false`, commit and push.
+- **Options:**
+  - `--skip evt_…` leaves a pick out;
+  - `--weekend 2026-12-11` picks another weekend;
+  - `--force` writes over a draft that's already there.
+
+**How we write:** like a friend who's already done the scrolling for you.
+
+- **Open with the promise.** One line on what kind of weekend it is, then the house opening: "To save you the
+  scrolling, we've put together this weekend's list: an eclectic mix of movies showing and fun outings, sorted by
+  what you're into."
+- **Sort by interest, not by date.** For the movie lovers, music lovers, culture crowd, shoppers, foodies, little
+  ones, night owls, social butterflies, active ones.
+- **One or two lines a pick, in "you".** Lead with the fun part, then the facts: what, where (the street, not the
+  postcode), which day, and the price or ticket site when the listing gives it. "A flight of steak. Yes, steak.
+  Friday at Ribeye Butcher Shop in Mahogany."
+- **Fun, but true.** Every fact comes from the listing. No "sells out every year" or "the best in town" unless the
+  listing says so. When it doesn't give the venue or a time, say so.
+- **End with the sign-off:** "Have fun swiping, and tell a friend to tell a friend: this weekend, we outsiiide!"
+  Once, at the end; one flourish like that an article is plenty.
+- **Local voice is welcome.** "Detty December don land" in Lagos; Winnipeg and Calgary in their own words.
+
+**A series guide:** the same, with `--topic`:
+
+```sh
+npm run blog:draft -- --cities winnipeg,calgary,lagos --topic festive    # Christmas (Detty December in Nigeria) to New Year's Day
+npm run blog:draft -- --cities winnipeg,calgary,lagos --topic dunesday   # the two films, the city's cinemas, that weekend
+```
+
+- **Festive:** the city's festive events from today to New Year's Day (the crawler's `holiday` tag, or a festive
+  title; in Nigeria every December night out), without staff parties, AGMs and the like. The best few of each kind,
+  by section (lights and parades, markets, shows, concerts, kids, films…), New Year's Eve last; questions people ask
+  at the end, from the picks.
+- **Dunesday:** both films' cards once cinemas list them (about a week ahead: run it again then, with `--force`,
+  and copy the cards into the written article); until then, the cinemas we follow. Then picks for December 18 to 20.
+  Outside Canada and the US, a gap asks for the local opening date to be checked.
+- **Under each pick:** a note from its listing, in an HTML comment, to write from. It never shows on the page.
+- **What a person does:** the opening and a line on each pick, as for a roundup. Keep to what the listing says; when
+  it doesn't give the venue or a time, say so. `--skip` takes out picks that aren't for the public.
+
+**A guide by hand:** write `blog/<city>/<slug>.md`, with `kind: guide`; `topic: festive` (or `dunesday`) puts it on
+that series' shelf.
+
+**An article's format:** a few settings at the top, then Markdown, with an `event` block wherever an event's card goes:
+
+````markdown
+---
+title: Things to do in Winnipeg this weekend: December 4–6
+dek: A makers’ market, a holiday show and a choir, all within a short drive.
+description: Our picks for Winnipeg, December 4–6: a makers’ market, a holiday show and a choir.
+date: 2026-12-03
+kind: weekend
+weekend: 2026-12-04
+author: Meerkot
+cover: /blog/images/winnipeg-weekend-2026-12-04.png
+draft: false
+---
+
+December’s first weekend in Winnipeg is a busy one…
+
+```event
+id: evt_4356d86ab7fca3af
+title: Esprit Singers presents WINTER DAY
+category: Music & Concerts
+date: 2026-12-06
+place: Westworth United Church
+link: https://www.eventbrite.ca/e/…
+link label: Tickets on Eventbrite
+price: From $22.64
+good for: families with kids
+```
+````
+
+- **`dek`:** the line under the title, and on the article's card. `description` is what search results show
+  (keep it under 160 characters; longer is a problem the build reports).
+- **`topic`:** a series (`festive`, `dunesday`): its label, and a shelf on the front page.
+- **`price`, `good for`:** shown on the card. Only a price the listing gives.
+- **An `app` block** (`title:`, `text:`, `button:`, each optional) is a panel that sends people into the app, mid-article.
+- **A `## Questions people ask` section** (any heading starting "Questions" or "FAQ"): each `###` question and the
+  text under it go to search engines as the article's questions and answers (`FAQPage`).
+- **Contents:** an article with 3 sections or more gets an "In this article" list, linking to each.
+
+**How it's built:** `scripts/blog.mts` makes the pages from the files; nothing here needs the database.
+- **Locally:** the dev server makes them on each request, so an edit shows on reload. Drafts show with a banner
+  listing their gaps, and are kept out of search engines.
+- **`npm run build`:** writes them into `web/dist` without drafts. An article set `draft: false` that still has a gap
+  fails the build, so nothing half-written goes out.
+- **Raw HTML in an article** is left out.
+- **The look:** the app's, and its fonts are served with the blog, not from Google.
+- **What search engines get:**
+  - each page's canonical address (a city's newest roundup is read at `this-weekend`);
+  - article data (`BlogPosting`), the breadcrumb (`BreadcrumbList`) and the questions (`FAQPage`);
+  - large picture previews allowed (`max-image-preview:large`), with each cover's size;
+  - the sitemap, and `robots.txt` pointing to it.
+- **Addresses in the sitemap and feed:** they use `SITE_URL`, or Netlify's `URL` during a deploy.
+- **The app's offline cache** leaves the blog alone.
+- **Links into the app:**
+  - `/?city=winnipeg&from=blog` opens that city's stack;
+  - each card's **Save it in Meerkot** is the event's share link (`/e/…`).
+- **After the first deploy:** check that `/blog/winnipeg/this-weekend` loads. Netlify serves it from
+  `this-weekend.html`.
+
+## About page
+
+`/about` says what Meerkot is: how it works, where the events come from, privacy in short, every city, and how
+organizers send events. It's built with the blog (`scripts/blog.mts`), so it has the same look, header and footer.
+The app links to it from the Saved tab.
+
+- **What's generated:** most of the page, from what's true of the app.
+  - The cities come from `shared/cities.json`, plus the requested ones that went live, listed in `OTHER_CITIES` in
+    `scripts/blog.mts`; add a city there when one goes live.
+  - Each city opens the app on that city (`/?city=…&from=about`).
+- **What you write:** `pages/about.md` holds “Who’s behind it” and the contact email.
+- **Until its `[gaps]` are filled,** that part is left out of the published page. Locally, it shows with a banner
+  listing the gaps.
+- **To change the rest:** edit `aboutPage()` in `scripts/blog.mts`.
+
 ## Tests
 
 ```sh
@@ -504,6 +655,7 @@ Place names come from [GeoNames](https://www.geonames.org) (CC BY 4.0); the city
   - near-duplicate merging
   - replacing the dead True North source with the Burton Cummings Theatre page
 - **Rate limiting** on `POST /api/interactions` and `POST /api/counts` (anyone could send made-up counts).
+- **Count the blog's visits:** links into the app carry `from=blog`; add it to the anonymous visit count.
 - **A "You" tab** for the city and privacy settings (they're in the header and the Saved tab for now).
 - **Venue rules and local sources** for the newer cities (only Winnipeg and Calgary have them).
 - **Start times** for AllEvents events, from the event page the crawler already opens for ticket links.

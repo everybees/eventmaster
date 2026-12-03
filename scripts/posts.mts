@@ -10,12 +10,11 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ApiEvent } from "../shared/types.ts";
-import { cityFilter, liveCities, type CityInfo } from "../netlify/lib/cities.mts";
+import { liveCities, type CityInfo } from "../netlify/lib/cities.mts";
 import { closeDb, getDb } from "../netlify/lib/db.mts";
 import { clockText, dateBits, dayText, firstTime, priceLabel, rangeText } from "../netlify/lib/event-text.mts";
-import { toApiEvent, todayIn, withoutReplacedFilms, type EventDoc } from "../netlify/lib/models.mts";
+import { todayIn } from "../netlify/lib/models.mts";
 import { zonedTime } from "../netlify/lib/reminders.mts";
-import { popularityFor } from "../netlify/lib/stats.mts";
 import {
   addDays, EMOJI, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, tonightCaption, tonightPicks, weekendAhead,
   weekendCaption, weekendPicks,
@@ -25,6 +24,7 @@ import {
   ogImage, pickSlide, STORY, tonightStory, type Slide,
 } from "./post-slides.mts";
 import { useProdIfAsked } from "./prod.mts";
+import { eventsFor as weekendEvents } from "./weekend-events.mts";
 import { openRenderer } from "./render.mts";
 
 const arg = (name: string) => {
@@ -119,15 +119,8 @@ try {
 }
 
 /** The city's events on at some point from Friday to Sunday, as the feed has them. */
-async function eventsFor(city: CityInfo, fri: string, sun: string): Promise<ApiEvent[]> {
-  const docs = withoutReplacedFilms(await db.collection<EventDoc>("events").find({
-    city: cityFilter(city.slug),
-    status: "active",
-    visibleUntil: { $gte: zonedTime(fri, "00:00", city.timezone) },
-    start: { $lt: zonedTime(addDays(sun, 1), "00:00", city.timezone) },
-  }).toArray());
-  const popularity = await popularityFor(db, docs.map((d) => d._id));
-  return docs.map((d) => toApiEvent(d, popularity.get(d._id) ?? null));
+function eventsFor(city: CityInfo, fri: string, sun: string): Promise<ApiEvent[]> {
+  return weekendEvents(db, city, fri, sun);
 }
 
 /** A title short enough for a slide: whitespace tidied, cut at a word after 100 characters. */

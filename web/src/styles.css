@@ -125,6 +125,11 @@ h1, h2, h3, p { margin: 0; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .chip[aria-pressed="true"] .count { color: var(--bg); }
 .chip[aria-pressed="true"] .dot { border-color: var(--surface); }
+/* the price filter: one chip until it's opened; its options then sit beside it in the same row */
+.price-chip svg:last-child { transition: rotate 120ms; }
+.price-chip[aria-expanded="true"] svg:last-child { rotate: 180deg; }
+.chip-group { flex: none; display: flex; gap: 8px; }
+.chip-divider { flex: none; width: 2px; margin: 8px 2px; border-radius: 1px; background: var(--ink); opacity: 0.2; }
 .hint {
   flex: none;
   height: 20px;
@@ -499,7 +504,19 @@ dialog.details::backdrop { background: var(--scrim); }
 .toggle input { width: 20px; height: 20px; accent-color: var(--save); }
 .text-btn { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--danger); font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .text-btn.plain { color: var(--ink); }
+a.text-btn { display: inline-flex; align-items: center; } /* a link styled like the buttons beside it */
 .privacy-links { display: flex; flex-wrap: wrap; column-gap: 20px; }
+/* Saved's settings: one line until opened */
+.settings { display: block; padding: 0; }
+.settings summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 16px;
+  list-style: none; cursor: pointer; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary svg { flex: none; color: var(--ink); transition: rotate 120ms; }
+.settings[open] summary svg { rotate: 180deg; }
+.settings-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-title { font-size: 15px; font-weight: 800; color: var(--ink); }
+.settings-state { font-size: 12px; font-weight: 600; color: var(--muted); }
+.settings-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; border-top: 1.5px solid var(--divider); }
 
 /* ---------- privacy: the first-run question and the notice ---------- */
 .prompt { flex: none; display: flex; flex-direction: column; gap: 8px; margin: 8px 16px 0 20px; padding: 14px; border: var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; }

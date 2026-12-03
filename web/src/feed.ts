@@ -25,3 +25,12 @@ export function countByCategory(events: ApiEvent[]): Map<string, number> {
   for (const e of events) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
   return counts;
 }
+
+/** The price filter: everything, or only events whose listing says they're free or paid. Most listings don't say,
+ *  so those only show under "any". */
+export type Price = "any" | "free" | "paid";
+export const PRICES: Price[] = ["any", "free", "paid"];
+export const PRICE_LABEL: Record<Price, string> = { any: "Any price", free: "Free", paid: "Paid" };
+
+export const inPrice = (events: ApiEvent[], price: Price) =>
+  price === "any" ? events : events.filter((e) => e.cost === (price === "free" ? "Free" : "Paid"));

@@ -10,14 +10,14 @@ import { CardStack, type Decision, type StackHandle } from "./components/CardSta
 import { CityPicker } from "./components/CityPicker.tsx";
 import { Details } from "./components/Details.tsx";
 import {
-  IconBookmark, IconChevronDown, IconClock, IconCompass, IconPlus, IconRefresh, IconUndo, IconX,
+  IconBookmark, IconChevronDown, IconClock, IconCompass, IconPlus, IconRefresh, IconTicket, IconUndo, IconX,
 } from "./components/icons.tsx";
 import { ConsentBanner, PrivacyNotice } from "./components/Privacy.tsx";
 import { InstallPrompt, RemindersPrompt } from "./components/Prompts.tsx";
 import { Saved, upcoming } from "./components/Saved.tsx";
 import { linkIn, SuggestSheet } from "./components/Suggest.tsx";
 import { resetDeviceId } from "./device.ts";
-import { ALL, countByCategory, inCategory, remaining } from "./feed.ts";
+import { ALL, countByCategory, inCategory, inPrice, PRICE_LABEL, PRICES, remaining, type Price } from "./feed.ts";
 import { dismissInstall, installDismissed, promptInstall, useInstallWay } from "./install.ts";
 import {
   declineReminders, reminderPref, reminderSupport, remindable, remindersAvailable, syncReminders, turnOffReminders,
@@ -45,6 +45,9 @@ function linkedEvent(): { id: string; via: Via } | null {
   return { id, via: from === "reminder" ? "reminder" : from === "share" || path ? "link" : "tap" };
 }
 
+/** A link to a city's stack: /?city=winnipeg&from=blog (the blog's "Start swiping in Winnipeg"). */
+const linkedCity = (): string | null => new URLSearchParams(location.search).get("city");
+
 /** A link another app shared to this one (Android's share sheet), to suggest as an event. */
 function sharedLink(): { link: string } | null {
   const q = new URLSearchParams(location.search);
@@ -55,13 +58,15 @@ function sharedLink(): { link: string } | null {
 export function App() {
   const [city, setCity] = useState<string | null>(savedCity);
   const [cities, setCities] = useState<City[] | null>(cachedCities);
-  // first visit: ask where they are, unless a link to an event brought them (its city is theirs then)
-  const [picking, setPicking] = useState(() => savedCity() === null && !linkedEvent());
+  // first visit: ask where they are, unless a link to an event or a city brought them (that city is theirs then)
+  const [picking, setPicking] = useState(() => savedCity() === null && !linkedEvent() && !linkedCity());
   const [requested, setRequested] = useState(requestedCities);
   const [events, setEvents] = useState<ApiEvent[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [store, dispatch] = useSwipeStore();
   const [category, setCategory] = useState(ALL);
+  const [price, setPrice] = useState<Price>("any");
+  const [priceOpen, setPriceOpen] = useState(false); // its options take room only while being chosen
   const [tab, setTab] = useState<"discover" | "saved">("discover");
   const [open, setOpen] = useState<ApiEvent | null>(null);
   const [toast, setToast] = useState("");
@@ -119,8 +124,11 @@ export function App() {
   }
 
   const queue = useMemo(() => remaining(events ?? [], store), [events, store]);
-  const counts = useMemo(() => countByCategory(queue), [queue]);
-  const visible = useMemo(() => inCategory(queue, category), [queue, category]);
+  const priced = useMemo(() => inPrice(queue, price), [queue, price]);
+  const priceCounts = useMemo(
+    () => Object.fromEntries(PRICES.map((p) => [p, inPrice(queue, p).length])) as Record<Price, number>, [queue]);
+  const counts = useMemo(() => countByCategory(priced), [priced]);
+  const visible = useMemo(() => inCategory(priced, category), [priced, category]);
   const top = visible[0];
   // the saved copy, refreshed from the feed while the event is in it (new times, prices, ticket links)
   const savedEvents = useMemo(() => {
@@ -139,6 +147,17 @@ export function App() {
   useEffect(() => {
     if (SHARED.some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, "", "/");
   }, []);
+
+  // a link to a city (the blog's) opens its stack, once the city list says it's one; else the usual first visit
+  const cityLink = useRef(linkedCity());
+  useEffect(() => {
+    const slug = cityLink.current;
+    if (!slug || !cities) return;
+    cityLink.current = null;
+    history.replaceState(null, "", "/");
+    if (cities.some((c) => c.slug === slug)) pickCity(slug);
+    else if (!savedCity()) setPicking(true);
+  }, [cities]);
 
   // a link to one event (a reminder, a shared link) opens it; someone new gets that event's city
   useEffect(() => {
@@ -343,8 +362,11 @@ export function App() {
     body = (
       <EmptyState
         category={category}
+        price={price}
+        noneListed={inPrice(events, price).length === 0}
         hasSaved={savedEvents.length > 0}
-        onBrowseAll={category !== ALL && queue.length > 0 ? () => setCategory(ALL) : undefined}
+        onAnyPrice={price !== "any" ? () => setPrice("any") : undefined}
+        onBrowseAll={category !== ALL && priced.length > 0 ? () => setCategory(ALL) : undefined}
         onRestart={Object.values(store.states).some((s) => s !== "saved") ? () => dispatch({ type: "restart" }) : undefined}
         onSuggest={() => setSuggesting({ link: "" })}
       />
@@ -364,7 +386,7 @@ export function App() {
                     {city ? cityName(city) : "Pick a city"} <IconChevronDown size={22} weight={2.5} />
                   </button>
                 </h1>
-                <p className="subtitle">{!city ? "" : events ? `This month · ${queue.length} events to go` : "Loading…"}</p>
+                <p className="subtitle">{!city ? "" : events ? `This month · ${priced.length} ${price === "any" ? "events" : price} to go` : "Loading…"}</p>
               </div>
             </div>
             <div className="header-actions">
@@ -383,12 +405,27 @@ export function App() {
               </button>
             </div>
           )}
-          <nav className="chips" aria-label="Categories">
+          <nav className="chips" aria-label="Filters">
+            <button type="button" className="chip price-chip" aria-expanded={priceOpen} aria-controls="price-options"
+              aria-pressed={price !== "any"} onClick={() => setPriceOpen((open) => !open)}>
+              <IconTicket size={16} />{price === "any" ? "Price" : PRICE_LABEL[price]}<IconChevronDown size={16} />
+            </button>
+            {priceOpen && (
+              <span id="price-options" className="chip-group" role="group" aria-label="Price">
+                {PRICES.map((p) => (
+                  <button type="button" key={p} className="chip" aria-pressed={price === p}
+                    onClick={() => { setPrice(p); setPriceOpen(false); }}>
+                    {PRICE_LABEL[p]}<span className="count">{priceCounts[p]}</span>
+                  </button>
+                ))}
+              </span>
+            )}
+            <span className="chip-divider" aria-hidden="true" />
             {chips.map((c) => (
               <button type="button" key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
                 {c !== ALL && <span className="dot" style={{ background: styleFor(c).fill }} aria-hidden="true" />}
                 {c === ALL ? "All" : styleFor(c).short}
-                <span className="count">{c === ALL ? queue.length : counts.get(c) ?? 0}</span>
+                <span className="count">{c === ALL ? priced.length : counts.get(c) ?? 0}</span>
               </button>
             ))}
           </nav>
@@ -491,19 +528,26 @@ function NoEvents({ onReload, onSuggest }: { onReload(): void; onSuggest(): void
 }
 
 /** You've swiped through everything (in this category). */
-function EmptyState({ category, hasSaved, onBrowseAll, onRestart, onSuggest }: {
-  category: string; hasSaved: boolean; onBrowseAll?: () => void; onRestart?: () => void; onSuggest(): void;
+/** You've swiped through everything (in this category, at this price). With a price chosen, most events are out of
+ *  sight (their listings don't say a price), so it says so and offers them back. */
+function EmptyState({ category, price, noneListed, hasSaved, onAnyPrice, onBrowseAll, onRestart, onSuggest }: {
+  category: string; price: Price; noneListed: boolean; hasSaved: boolean; onAnyPrice?: () => void; onBrowseAll?: () => void;
+  onRestart?: () => void; onSuggest(): void;
 }) {
   let note = "Check back soon for more.";
-  if (onRestart) note = "Start over to see the events you passed again.";
+  if (price !== "any") note = "Most listings don’t say a price, so there may be more under Any price.";
+  else if (onRestart) note = "Start over to see the events you passed again.";
   else if (hasSaved) note = "Your saved events are in the Saved tab.";
+  let heading = category === ALL ? "You’re all caught up" : `No more ${styleFor(category).short} events`;
+  if (price !== "any") heading = noneListed ? `No ${price} events listed` : `That’s all the ${price} ones`;
   return (
     <div className="stack">
       <div className="empty">
-        <h2>{category === ALL ? "You’re all caught up" : `No more ${styleFor(category).short} events`}</h2>
+        <h2>{heading}</h2>
         <p>{note}</p>
         <div className="empty-actions">
-          {onBrowseAll && <button type="button" className="bar-btn primary" onClick={onBrowseAll}>Browse all</button>}
+          {onAnyPrice && <button type="button" className="bar-btn primary" onClick={onAnyPrice}>Show any price</button>}
+          {!onAnyPrice && onBrowseAll && <button type="button" className="bar-btn primary" onClick={onBrowseAll}>Browse all</button>}
           {onRestart && <button type="button" className="bar-btn" onClick={onRestart}>Start over</button>}
         </div>
         <SuggestLink onClick={onSuggest} />

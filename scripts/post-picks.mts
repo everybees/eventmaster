@@ -63,7 +63,7 @@ export function score(e: ApiEvent, from: string): number {
 }
 
 /** The same event listed twice (each date of a run, two sources): one pick. */
-const titleKey = (e: ApiEvent) => e.title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
+export const titleKey = (e: ApiEvent) => e.title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
 
 /**
  * Up to `n` picks for a weekend, `from` to `to`: the best of each kind first, a second of a kind only if there's

@@ -4,8 +4,10 @@ import { readdirSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { defineConfig, loadEnv, type Logger, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { siteFileFor, buildSite, CONTENT_TYPES } from "./scripts/blog.mts";
 
 const FUNCTIONS_DIR = new URL("./netlify/functions/", import.meta.url).pathname;
+const BLOG_MODULE = new URL("./scripts/blog.mts", import.meta.url).pathname;
 
 /** "/api/events/:id" vs "/api/events/evt_1" → { id: "evt_1" }, or null when it doesn't match. */
 function matchPath(pattern: string, pathname: string): Record<string, string> | null {
@@ -86,6 +88,37 @@ function netlifyFunctionsDev(): Plugin {
   };
 }
 
+/**
+ * The blog and the about page (scripts/blog.mts). In development they're made from the files as they are on each request, drafts
+ * included (marked, and kept out of search engines); the build writes it into web/dist without drafts, with
+ * /sitemap.xml and /robots.txt. SITE_URL (else Netlify's URL) is the address its links and sitemap use.
+ */
+function blogPages(): Plugin {
+  return {
+    name: "blog-pages",
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const file = siteFileFor(new URL(req.url ?? "/", "http://localhost").pathname);
+        if (!file) return next();
+        try {
+          const blog = (await server.ssrLoadModule(BLOG_MODULE)) as typeof import("./scripts/blog.mts");
+          const body = blog.buildSite({ site: `http://${req.headers.host}`, drafts: true }).get(file);
+          res.statusCode = body ? 200 : 404;
+          res.setHeader("content-type", body ? CONTENT_TYPES[file.split(".").pop() ?? ""] ?? "application/octet-stream" : "text/plain; charset=utf-8");
+          res.setHeader("cache-control", "no-store");
+          res.end(body ?? "There's no such page on the blog.");
+        } catch (err) {
+          next(err);
+        }
+      });
+    },
+    generateBundle() {
+      const site = (process.env.SITE_URL || process.env.URL || "http://localhost:4173").replace(/\/$/, "");
+      for (const [fileName, source] of buildSite({ site, drafts: false })) this.emitFile({ type: "asset", fileName, source });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // the functions read MONGODB_URI etc. from process.env, as they do on Netlify
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
@@ -98,6 +131,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       netlifyFunctionsDev(),
+      blogPages(),
       VitePWA({
         registerType: "autoUpdate",
         // the logo (web/public/icons): precached, so the header and empty card work offline
@@ -120,7 +154,9 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           importScripts: ["/push-sw.js"], // event reminders (web/public/push-sw.js)
-          navigateFallbackDenylist: [/^\/api\//, /^\/\.netlify\//],
+          // the blog, the about page, the sitemap and robots.txt are pages of their own, not the app; nor are they kept offline
+          navigateFallbackDenylist: [/^\/api\//, /^\/\.netlify\//, /^\/blog(\/|$)/, /^\/about\/?$/, /^\/(sitemap\.xml|robots\.txt)$/],
+          globIgnores: ["blog/**", "about.html", "sitemap.xml", "robots.txt"],
           runtimeCaching: [
             {
               // the feed (one per city) and the city list: fresh when online, the last copy when offline

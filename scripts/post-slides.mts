@@ -289,3 +289,50 @@ export function ogImage(): Slide {
   ${lookout(450, 70, -40, 560)}
 </div>`, OG, "Meerkot");
 }
+
+/** A blog article's link-preview picture: "This weekend in Winnipeg", its dates, the meerkat (scripts/blog-draft.mts). */
+/** A blog article's link-preview picture: "This weekend in / Winnipeg / Dec 4–6", or a series' own: festive (lights
+ *  and snow) or Dunesday (the meerkat on a dune at sunset; nothing from the films). */
+export function blogCover(p: { city: string; dates: string; kicker?: string; theme?: "weekend" | "festive" | "dunesday" }): Slide {
+  const kicker = p.kicker ?? "This weekend in";
+  const theme = p.theme ?? "weekend";
+  const text = `<div class="logo" style="position:relative;z-index:3;font-size:40px;gap:14px"><img src="${ICON}" alt="" style="width:64px;height:64px">Meerkot</div>
+  <p class="display" style="position:relative;z-index:3;font-size:52px;margin-top:40px">${esc(kicker)}</p>
+  <h1 class="display" data-fit="60" style="position:relative;z-index:3;font-size:118px;width:720px;max-height:250px;overflow:hidden;margin:4px 0 26px">${esc(p.city)}</h1>
+  <span class="sticker" style="position:relative;z-index:3;font-size:48px">${esc(p.dates)}</span>`;
+  const alt = `${kicker} ${p.city}, ${p.dates}`;
+  if (theme === "festive") {
+    const bulbs = ["var(--save)", "var(--sky)", "#5CC39A", "var(--sun)", "#E879A0"];
+    const lights = Array.from({ length: 13 }, (_, i) => {
+      const x = 40 + i * 95;
+      const y = 26 + Math.sin(i * 1.15) * 14;
+      return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 14}" stroke="${INK}" stroke-width="5"/><ellipse cx="${x}" cy="${y + 34}" rx="15" ry="21" fill="${bulbs[i % bulbs.length]}" stroke="${INK}" stroke-width="5"/>`;
+    }).join("");
+    const wire = Array.from({ length: 13 }, (_, i) => `${i ? "L" : "M"}${40 + i * 95} ${26 + Math.sin(i * 1.15) * 14}`).join(" ");
+    const snow = [[640, 150, 9], [760, 260, 7], [640, 470, 6], [900, 130, 8], [1080, 210, 6], [700, 430, 8], [1140, 360, 7], [560, 590, 6], [860, 560, 5]]
+      .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="3"/>`).join("");
+    return page(`<div class="slide" style="padding:84px 80px 70px">
+  <svg width="1200" height="630" viewBox="0 0 1200 630" style="position:absolute;inset:0;z-index:1" aria-hidden="true">
+    <path d="${wire}" fill="none" stroke="${INK}" stroke-width="5"/>${lights}${snow}
+  </svg>
+  ${text}
+  ${lookout(440, 40, -40, 540)}
+</div>`, OG, alt);
+  }
+  if (theme === "dunesday") {
+    return page(`<div class="slide" style="padding:70px 80px">
+  <div class="sun" style="width:420px;height:420px;right:120px;top:90px;z-index:0"></div>
+  <svg width="1200" height="630" viewBox="0 0 1200 630" style="position:absolute;inset:0;z-index:1" aria-hidden="true">
+    <path d="M-10 470 C 180 400, 380 420, 560 470 S 900 520, 1210 430 L 1210 640 L -10 640 Z" fill="#F2C27B" stroke="${INK}" stroke-width="6"/>
+    <path d="M520 640 C 640 500, 820 430, 1000 440 S 1160 470, 1210 500 L 1210 640 Z" fill="#E9A35B" stroke="${INK}" stroke-width="6"/>
+    <path d="M-10 560 C 160 520, 300 540, 470 600 S 580 650, 620 660 L -10 660 Z" fill="#D98A43" stroke="${INK}" stroke-width="6"/>
+  </svg>
+  ${text}
+  <img class="mascot" src="${MASCOT}" alt="" style="height:330px;right:150px;bottom:150px;z-index:2">
+</div>`, OG, alt, "linear-gradient(#FCEDD5, #F9D3A8)");
+  }
+  return page(`<div class="slide" style="padding:70px 80px">
+  ${text}
+  ${lookout(470, 40, -40, 580)}
+</div>`, OG, alt);
+}
