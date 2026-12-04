@@ -1,5 +1,6 @@
 // Which events go in a city's social posts, and what the captions say (scripts/posts.mts draws them).
 // Plain functions of the feed's events: no database, no browser (tests/posts.test.mts).
+import { categoryOf } from "../shared/categories.ts";
 import type { ApiEvent } from "../shared/types.ts";
 import type { CityInfo } from "../netlify/lib/cities.mts";
 import { clockText, dayText, firstTime, placeName, rangeText } from "../netlify/lib/event-text.mts";
@@ -37,10 +38,8 @@ export const firstDayFrom = (e: ApiEvent, from: string) => {
 
 /** Going out, more than signing up: a weekend's picks lean to these. */
 const CATEGORY_WEIGHT: Record<string, number> = {
-  "Music & Concerts": 12, "Arts & Theatre": 12, "Markets & Fairs": 12, "Food & Drink": 10, "Nightlife & Parties": 10,
-  "Family & Kids": 9, "Social, Dating & Games": 9, "Sports & Outdoors": 8, "Exhibitions & Attractions": 7,
-  "Movies & Film": 6, "Community & Fundraisers": 6, Wellness: 4, "Talks & Lectures": 3, Other: 2,
-  "Professional & Learning": -10,
+  Music: 12, Stage: 12, Markets: 12, "Food & Drink": 10, Nightlife: 10, Culture: 8, Active: 8, Community: 7, Movies: 6,
+  Other: 2,
 };
 const ONLINE = /^(online|virtual|zoom|webinar)\b/i;
 /** Meetings, members' events and sales pitches: listed, but rarely a day out for anyone who sees the post. */
@@ -50,7 +49,7 @@ const NOT_OUT = new RegExp(String.raw`\b(agm|alumni|reunion|members|convention|c
 /** How good a pick it is: what people liked (popularity), what it is, and whether the listing says when and where.
  *  Below 0 isn't a pick at all: a weekend with too few good ones gets fewer picks, or no post. */
 export function score(e: ApiEvent, from: string): number {
-  let s = CATEGORY_WEIGHT[e.category] ?? 0;
+  let s = CATEGORY_WEIGHT[categoryOf(e.category)] ?? 0;
   if (e.popularity?.popular) s += 40;
   s += Math.min(e.popularity?.interested ?? 0, 30);
   if (startDay(e) >= from) s += 15; // starts this weekend, rather than running all month
@@ -81,11 +80,11 @@ export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6
   for (const perKind of [1, 2]) {
     for (const { e } of ranked) {
       if (picked.length >= n) break;
-      if (titles.has(titleKey(e)) || (kinds.get(e.category) ?? 0) >= perKind) continue;
+      if (titles.has(titleKey(e)) || (kinds.get(categoryOf(e.category)) ?? 0) >= perKind) continue;
       if (e.showtimes.length && picked.some((p) => p.showtimes.length)) continue;
       picked.push(e);
       titles.add(titleKey(e));
-      kinds.set(e.category, (kinds.get(e.category) ?? 0) + 1);
+      kinds.set(categoryOf(e.category), (kinds.get(categoryOf(e.category)) ?? 0) + 1);
     }
   }
   return picked.sort((a, b) => order(a, from).localeCompare(order(b, from)));
@@ -102,7 +101,7 @@ export function tonightPicks(events: ApiEvent[], day: string, n = 4, skip: Set<s
   const evening = events.filter((e) => {
     if (e.showtimes.length || startDay(e) !== day || endDay(e) !== day || skip.has(e.id)) return false;
     const t = firstTime(e);
-    return t ? t >= "17:00" : ["Nightlife & Parties", "Music & Concerts"].includes(e.category) || EVENING.test(e.title);
+    return t ? t >= "17:00" : ["Nightlife", "Music"].includes(categoryOf(e.category)) || EVENING.test(e.title);
   });
   const ranked = evening
     .map((e) => ({ e, s: score(e, day) }))
@@ -132,12 +131,12 @@ export function pickPlace(e: ApiEvent): string {
   return cinemas[0] ?? placeName(e);
 }
 
-export const EMOJI: Record<string, string> = {
-  "Music & Concerts": "🎵", "Movies & Film": "🎬", "Arts & Theatre": "🎭", "Exhibitions & Attractions": "🖼️",
-  "Family & Kids": "🧸", "Social, Dating & Games": "🎲", "Sports & Outdoors": "🏅", "Nightlife & Parties": "🪩",
-  "Professional & Learning": "💼", "Talks & Lectures": "🎤", "Community & Fundraisers": "🤝", "Markets & Fairs": "🛍️",
-  Wellness: "🧘", "Food & Drink": "🍽️", Other: "✨",
+const EMOJIS: Record<string, string> = {
+  Music: "🎵", Movies: "🎬", Stage: "🎭", Culture: "🖼️", Community: "🤝", Active: "🏅", Nightlife: "🪩", Markets: "🛍️",
+  "Food & Drink": "🍽️", Other: "✨",
 };
+/** A category's emoji in captions; an old name ("Arts & Theatre") gets today's. */
+export const emojiFor = (category: string) => EMOJIS[categoryOf(category)] ?? "✨";
 
 /** Where a city's own tag isn't its name: London, Ontario goes by #LdnOnt; Lagos, Portugal shares a name with Lagos. */
 const TAG_BASE: Record<string, string> = { london: "LdnOnt", "lagos-pt": "LagosPortugal" };
@@ -151,7 +150,7 @@ export function hashtags(city: Pick<CityInfo, "slug" | "name">): string[] {
 const LINK = "Swipe through the rest on Meerkot: link in bio. Free, no sign-up.";
 
 export function weekendCaption(city: CityInfo, picks: ApiEvent[], fri: string, sun: string): string {
-  const lines = picks.map((e) => `${EMOJI[e.category] ?? "✨"} ${e.title}\n${pickWhen(e, fri, city.country)} · ${pickPlace(e)}`);
+  const lines = picks.map((e) => `${emojiFor(e.category)} ${e.title}\n${pickWhen(e, fri, city.country)} · ${pickPlace(e)}`);
   return [
     `This weekend in ${city.name}, ${rangeText(fri, sun, city.country)} 👀 Here’s what we spotted:`,
     ...lines,
@@ -165,7 +164,7 @@ export function tonightCaption(city: CityInfo, picks: ApiEvent[], day: string): 
     `Tonight in ${city.name}, ${dayText(day, city.country)} 👀`,
     ...picks.map((e) => {
       const t = firstTime(e);
-      return `${EMOJI[e.category] ?? "✨"} ${t ? `${clockText(t)} ` : ""}${e.title}, ${pickPlace(e)}`;
+      return `${emojiFor(e.category)} ${t ? `${clockText(t)} ` : ""}${e.title}, ${pickPlace(e)}`;
     }),
     `More on Meerkot (link sticker).`,
   ].join("\n");

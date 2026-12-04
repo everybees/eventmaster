@@ -44,7 +44,7 @@ class FakeAPI:
 
 
 def music_here(listing):
-    return {"id": listing["id"], "category": "Music & Concerts", "where": "here", "reason": "a band"}
+    return {"id": listing["id"], "category": "Music", "where": "here", "reason": "a band"}
 
 
 def api_error(status, message):
@@ -56,7 +56,7 @@ class Classify(unittest.TestCase):
     def test_asks_haiku_for_json_in_the_city_s_terms(self):
         api = FakeAPI(music_here)
         got, stats = C.classify([doc(1, "Rawayana At Kaseya Center", venue="Miami, FL")], LAGOS, client=api, log=lambda m: None)
-        self.assertEqual(got, {"evt_0000000000000001": {"category": "Music & Concerts", "where": "here", "price": "unknown",
+        self.assertEqual(got, {"evt_0000000000000001": {"category": "Music", "where": "here", "price": "unknown",
                                                         "amount": "", "currency": "", "ages": "unknown", "reason": "a band"}})
         call = api.calls[0]
         self.assertEqual(call["model"], "claude-haiku-5-5")
@@ -93,7 +93,7 @@ class Classify(unittest.TestCase):
             looks.append(listing["title"])
             first = looks.count(listing["title"]) == 1
             where = "elsewhere" if listing["title"] == "Rawayana" or (listing["title"] == "Langford Night" and first) else "here"
-            return {"id": listing["id"], "category": "Music & Concerts", "where": where, "reason": "r"}
+            return {"id": listing["id"], "category": "Music", "where": where, "reason": "r"}
         api = FakeAPI(answer)
         got, stats = C.classify([doc(1, "Rawayana"), doc(2, "Langford Night"), doc(3, "Afrobeats")], LAGOS, client=api,
                                 log=lambda m: None)
@@ -124,23 +124,23 @@ class Apply(unittest.TestCase):
     def test_new_ones_sent_unchanged_ones_reused_films_left_alone(self):
         band = doc(1, "Rawayana At Kaseya Center", venue="Miami, FL")
         kids = doc(2, "Santa's Grotto")
-        film = doc(3, "Wicked", category="Movies & Film", showtimes=[{"cinema": "Filmhouse"}])
-        kept = doc(4, "Faaji", category="Nightlife & Parties")
-        known = {kept["_id"]: {"category": "Music & Concerts", "where": "here", "reason": "x", "fingerprint": C.fingerprint(kept)}}
+        film = doc(3, "Wicked", category="Movies", showtimes=[{"cinema": "Filmhouse"}])
+        kept = doc(4, "Faaji", category="Nightlife")
+        known = {kept["_id"]: {"category": "Music", "where": "here", "reason": "x", "fingerprint": C.fingerprint(kept)}}
 
         def answer(listing):
             if listing["title"].startswith("Rawayana"):
-                return {"id": listing["id"], "category": "Music & Concerts", "where": "elsewhere", "reason": "Kaseya Center is in Miami"}
-            return {"id": listing["id"], "category": "Family & Kids", "where": "here", "reason": "Santa"}
+                return {"id": listing["id"], "category": "Music", "where": "elsewhere", "reason": "Kaseya Center is in Miami"}
+            return {"id": listing["id"], "category": "Community", "where": "here", "ages": "family", "reason": "Santa"}
         api = FakeAPI(answer)
         stats = C.apply([band, kids, film, kept], known, LAGOS, NOW, client=api, log=lambda m: None)
         sent = json.loads(api.calls[0]["messages"][0]["content"].split("Listings:\n")[1])
         self.assertEqual([s["title"] for s in sent], ["Rawayana At Kaseya Center", "Santa's Grotto"])
-        self.assertEqual((band["category"], band["status"]), ("Music & Concerts", "elsewhere"))
+        self.assertEqual((band["category"], band["status"]), ("Music", "elsewhere"))
         self.assertEqual(band["ai"]["rules"], "Other", "what the rules said is kept beside it")
-        self.assertEqual((kids["category"], kids["tags"], kids.get("status")), ("Family & Kids", ["family"], None))
-        self.assertEqual((film["category"], film.get("ai")), ("Movies & Film", None))
-        self.assertEqual(kept["category"], "Music & Concerts")
+        self.assertEqual((kids["category"], kids["tags"], kids.get("status")), ("Community", ["family"], None))
+        self.assertEqual((film["category"], film.get("ai")), ("Movies", None))
+        self.assertEqual(kept["category"], "Music")
         self.assertEqual((stats["reused"], stats["answered"]), (1, 2))
         self.assertEqual(stats["elsewhere"], ["Rawayana At Kaseya Center (Kaseya Center is in Miami)"])
         self.assertNotIn("!", C.report_line(stats), "a report line with ! would mark a source broken")
@@ -163,7 +163,7 @@ class PriceAndAges(unittest.TestCase):
     """What a listing says about paying and who it's for: filled in when the source said nothing about the price."""
 
     def ans(self, **kw):
-        return {"id": "evt_0000000000000001", "category": "Music & Concerts", "where": "here", "price": "unknown",
+        return {"id": "evt_0000000000000001", "category": "Music", "where": "here", "price": "unknown",
                 "amount": "", "currency": "", "ages": "unknown", "reason": "", **kw}
 
     def test_an_amount_is_kept_only_when_the_listing_says_it(self):
@@ -237,7 +237,7 @@ class Load(unittest.TestCase):
                 E.use_city("lagos")
                 try:
                     docs = L.build_docs([{**e} for e in Load.events()])
-                    api = FakeAPI(lambda l: {"id": l["id"], "category": "Music & Concerts",
+                    api = FakeAPI(lambda l: {"id": l["id"], "category": "Music",
                                              "where": "elsewhere" if "Kaseya" in l["title"] else "here", "reason": "r"})
                     stats = C.apply(docs, L.known_classifications(db, docs), LAGOS, at, client=api, log=lambda m: None)
                     return L.load(db, docs, {"Test": len(docs)}, [C.report_line(stats)], at, "lagos", stats), api
@@ -245,7 +245,7 @@ class Load(unittest.TestCase):
                     E.use_city(E.DEFAULT_CITY)
             run_1, api = run(NOW)
             away = db.events.find_one({"title": "Rawayana At Kaseya Center"})
-            self.assertEqual((away["status"], away["category"], away["ai"]["where"]), ("elsewhere", "Music & Concerts", "elsewhere"))
+            self.assertEqual((away["status"], away["category"], away["ai"]["where"]), ("elsewhere", "Music", "elsewhere"))
             self.assertEqual(db.events.find_one({"title": "Afrobeats Night"})["status"], "active")
             self.assertEqual((run_1["status"], run_1["classified"]["answered"]), ("ok", 2))
             # the next crawl sends nothing new, and the event stays out of the feed

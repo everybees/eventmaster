@@ -250,6 +250,7 @@ def ticketmaster(start, end, keyword=None):
             "description": "",
             "image": imgs[-1].get("url", "") if imgs else "",
             "category_hint": TM_SEGMENTS.get(segment),
+            "tag_hints": ["family"] if segment == "Family" else [],
             "labels": list(dict.fromkeys(labels)),
         })
     return out
@@ -415,7 +416,7 @@ def film_row(url, source, f, synopsis, synopsis_checked=None):
         "_film": True,  # keyed by its page, not its title and date (see stable_id)
         "description": f"{details}. {synopsis}" if synopsis else details,
         "image": f["poster"],
-        "category_hint": "Movies & Film",
+        "category_hint": "Movies",
         "tag_hints": ["family"] if f["family"] else [],
         "showtimes": " | ".join(nxt),  # each cinema's next day with showings
         "_info": f["info"],  # runtime, genres…: Filmhouse's films are matched to Silverbird's by it (fh_same_film)
@@ -628,7 +629,7 @@ def fh_row(f, title, runtime, movie, cinemas, today, link):
         "_film": True,
         "description": f"{details}. {synopsis}" if synopsis else details,
         "image": image_url(movie.get("image")),  # the first is the poster (450x665), the second a banner
-        "category_hint": "Movies & Film",
+        "category_hint": "Movies",
         "tag_hints": ["family"] if family else [],
         "showtimes": "Filmhouse: times on its site",
         "_showtimes": [link(f["url"], start.isoformat())],
@@ -737,7 +738,7 @@ def b30_row(ev):
         "address": street[:-len(country) - 2] if country and street.endswith(f", {country}") else street,
         "price": price, "currency": currency, "url": first(ev.get("url")) or BEYOND30, "source": BEYOND30_SOURCE,
         "description": clean(str(ev.get("description") or "").split("CONTACT US")[0]),
-        "image": image_url(ev.get("image")), "category_hint": "Nightlife & Parties",
+        "image": image_url(ev.get("image")), "category_hint": "Nightlife",
     }
 
 
@@ -830,77 +831,80 @@ def stable_id(e):
 def _rx(p):
     return re.compile(p, re.I)
 
+# The app's categories (shared/categories.json): the classifier's answer when it has one, else these rules'.
+_SHARED = json.loads((Path(__file__).resolve().parent.parent / "shared" / "categories.json").read_text(encoding="utf-8"))
+CATEGORIES = list(_SHARED["categories"])
+FALLBACK = _SHARED["fallback"]        # "Other": only when nothing fits and Claude isn't there to decide; no chip
+LEGACY_CATEGORIES = _SHARED["legacy"]  # names from before December 2026 -> today's
+
 # Checked against the title in this order and the first hit wins, so order matters:
-# "Kids STEM Workshop" must reach Family before Professional, "Sustainability Tour at The Leaf"
-# Exhibitions before Music ("tour"), and "Holiday Market" Markets before Nightlife.
+# a "vs" game before Movies, Movies before Community ("Movie Night") and Food ("Dinner and a Movie"),
+# "Sustainability Tour at The Leaf" Culture before Music ("tour"), and "Holiday Market" Markets before Nightlife.
+# Made for children is a tag (FAMILY_RE), not a category: a kids' show is Stage, breakfast with Santa Food & Drink.
 CATEGORY_RULES = [
-    ("Sports & Outdoors", _rx(r"\bvs\.?\b|\bversus\b|\b(jets|moose|bombers|valour|goldeyes)\b|fat bike|"
-                              r"\b(run|marathon|5k|10k)\b|hockey|curling|\bski(ing)?\b")),
-    # before Social ("Movie Night"), Family (kids' matinees) and Food ("Dinner and a Movie")
-    ("Movies & Film", _rx(r"\b(film|movie)s?\b|фільм|cinema|\bscreenings?\b|matinee|double feature|"
-                          r"feature night|documentary|\b4k\b|restoration|\bimax\b")),
-    ("Social, Dating & Games", _rx(r"speed dating|\bsingles?\b|\bdating\b|new friends|dinner club|"
-                                   r"\bmeet-?up\b|trivia|pub quiz|board games?|game night|bingo")),
-    ("Markets & Fairs", _rx(r"\bmarkets?\b|bazaar|craft (fair|sale|show)|christkindl|\bvendors?\b|flea")),
-    ("Family & Kids", _rx(r"\bkids?\b|children['’]s\b|santa|\belmo\b|\blego\b|\bfamily\b|storytime|"
-                          r"toddler|\bages? \d+\s*[-–]\s*1[0-7]\b")),
-    ("Professional & Learning", _rx(r"conference|workshop|\bagm\b|annual general meeting|mixer|networking|"
-                                    r"training|seminar|webinar|\bresearch\b|therapy|summit|certification|"
-                                    r"career|job fair|entrepreneur")),
-    ("Talks & Lectures", _rx(r"lecture|\btalks?\b|an evening with|speaking|storytelling|fuckup nights|"
-                             r"\bpanel\b|book launch|\bauthor\b|in conversation")),
-    ("Wellness", _rx(r"meditat|\bgong\b|sound bath|\byoga\b|breathwork|sauna|reiki|mindful|healing|wellness|"
-                     r"somatic|psychic|tarot|\bmedium\b")),
-    ("Exhibitions & Attractions", _rx(r"exhibit|gallery|museum|first fridays?|\bwag\b|qaumajuq|guided tour|"
-                                      r"walking tour|\btours? (at|of)\b|\bcollection\b|works by")),
-    ("Music & Concerts", _rx(r"concert|\blive (at|in|on)\b|\btour\b|choir|chorus|singers|symphony|orchestra|"
-                             r"tribute|candlelight|\bdj\b|\bband\b|cumbia|salsa|jazz|blues|\brock\b|hip.?hop|"
-                             r"afrobeats?|reggae|metal|punk|\bfolk\b|country|bluegrass|open mic")),
-    ("Arts & Theatre", _rx(r"theat(re|er)|\bplay\b|recital|ballet|\bdance\b(?!\s+(party|night))|cabaret|"
-                           r"opera|showing|improv|comed(y|ian)|stand-?up|\bdrag\b|musical|presentations|"
-                           r"nutcracker|poetry|cirque|circus|aerial")),
-    ("Community & Fundraisers", _rx(r"fundrais|['’]s social\b|\bgala\b|\bball\b|anniversary|parade|posada|"
-                                    r"charity|\bbenefit\b|foundation|celebration|pow ?wow")),
-    ("Nightlife & Parties", _rx(r"part(y|ies)|\bbash\b|takeover|nightlife|club night|extravaganza|\brave\b|"
-                                r"karaoke|\bnye\b|(bar|pub) crawl")),
-    ("Food & Drink", _rx(r"cocktail|brunch|\blunch(eon)?\b|dinner|tasting|\bwine\b|\bbeer\b|whiske?y|distillery|cooking|"
-                         r"culinary|\bchef\b")),
+    ("Active", _rx(r"\bvs\.?\b|\bversus\b|\b(jets|moose|bombers|valour|goldeyes)\b|fat bike|"
+                   r"\b(run|marathon|5k|10k)\b|hockey|curling|\bski(ing)?\b|\bskat(e|ing)\b")),
+    ("Movies", _rx(r"\b(film|movie)s?\b|фільм|cinema|\bscreenings?\b|matinee|double feature|"
+                   r"feature night|documentary|\b4k\b|restoration|\bimax\b")),
+    ("Community", _rx(r"speed dating|\bsingles?\b|\bdating\b|new friends|dinner club|"
+                      r"\bmeet-?up\b|trivia|pub quiz|board games?|game night|bingo")),
+    ("Markets", _rx(r"\bmarkets?\b|bazaar|craft (fair|sale|show)|christkindl|\bvendors?\b|flea|pop-?up shop")),
+    ("Culture", _rx(r"workshop|\bclass(es)?\b|pottery|paint night|lecture|\btalks?\b|an evening with|speaking|"
+                    r"storytelling|storytime|fuckup nights|\bpanel\b|book launch|\bauthor\b|in conversation")),
+    ("Community", _rx(r"conference|\bagm\b|annual general meeting|mixer|networking|training|seminar|webinar|"
+                      r"\bresearch\b|therapy|summit|certification|career|job fair|entrepreneur")),
+    ("Active", _rx(r"meditat|\bgong\b|sound bath|\byoga\b|breathwork|sauna|reiki|mindful|healing|wellness|"
+                   r"somatic|psychic|tarot|\bmedium\b")),
+    ("Culture", _rx(r"exhibit|gallery|museum|first fridays?|\bwag\b|qaumajuq|guided tour|"
+                    r"walking tour|\btours? (at|of)\b|\bcollection\b|works by|light (show|display)s?")),
+    ("Music", _rx(r"concert|\blive (at|in|on)\b|\btour\b|choir|chorus|singers|symphony|orchestra|"
+                  r"tribute|candlelight|\bdj\b|\bband\b|cumbia|salsa|jazz|blues|\brock\b|hip.?hop|"
+                  r"afrobeats?|reggae|metal|punk|\bfolk\b|country|bluegrass|open mic")),
+    ("Stage", _rx(r"theat(re|er)|\bplay\b|recital|ballet|\bdance\b(?!\s+(party|night))|cabaret|"
+                  r"opera|showing|improv|comed(y|ian)|stand-?up|\bdrag\b|musical|presentations|"
+                  r"nutcracker|poetry|cirque|circus|aerial")),
+    ("Community", _rx(r"fundrais|['’]s social\b|\bgala\b|\bball\b|anniversary|parade|posada|"
+                      r"charity|\bbenefit\b|foundation|celebration|pow ?wow")),
+    ("Nightlife", _rx(r"part(y|ies)|\bbash\b|takeover|nightlife|club night|extravaganza|\brave\b|"
+                      r"karaoke|\bnye\b|(bar|pub) crawl")),
+    ("Food & Drink", _rx(r"cocktail|brunch|breakfast|\blunch(eon)?\b|dinner|tasting|\bwine\b|\bbeer\b|whiske?y|"
+                         r"distillery|cooking|culinary|\bchef\b")),
 ]
 # Fallback when the title says nothing; only venues that mostly host one kind of event. Each city
 # adds its own named venues (venueRules in shared/cities.json), which are tried first.
 VENUE_RULES = [
-    ("Movies & Film", _rx(r"cinema|cinematheque|imax|cineplex")),
-    ("Music & Concerts", _rx(r"concert hall")),
-    ("Nightlife & Parties", _rx(r"nightlife")),
-    ("Arts & Theatre", _rx(r"theat(re|er)|arts cent|playhouse")),
-    ("Exhibitions & Attractions", _rx(r"art gallery|museum")),
+    ("Movies", _rx(r"cinema|cinematheque|imax|cineplex")),
+    ("Music", _rx(r"concert hall")),
+    ("Nightlife", _rx(r"nightlife")),
+    ("Stage", _rx(r"theat(re|er)|arts cent|playhouse")),
+    ("Culture", _rx(r"art gallery|museum")),
 ]
-TM_SEGMENTS = {"Music": "Music & Concerts", "Sports": "Sports & Outdoors", "Arts & Theatre": "Arts & Theatre",
-               "Film": "Movies & Film", "Family": "Family & Kids"}
-CATEGORIES = [c for c, _ in CATEGORY_RULES]  # anything unmatched is "Other"
+TM_SEGMENTS = {"Music": "Music", "Sports": "Active", "Arts & Theatre": "Stage", "Film": "Movies"}  # "Family": a tag
 # catch a typo'd category name, which would otherwise silently become a new category
-assert {c for c, _ in VENUE_RULES} | set(TM_SEGMENTS.values()) <= set(CATEGORIES)
+assert {c for c, _ in CATEGORY_RULES + VENUE_RULES} | set(TM_SEGMENTS.values()) <= set(CATEGORIES)
 HOLIDAY_RE = _rx(r"christmas|xmas|holiday|santa|jingle|posada|christkindl|ornament|hanukk?ah|chanukah|kwanzaa|"
                  r"diwali|new year|\bnye\b|halloween|easter|valentine|winter glow|snow ball|nutcracker|navidad")
-FAMILY_RE = dict(CATEGORY_RULES)["Family & Kids"]
+FAMILY_RE = _rx(r"\bkids?\b|children['’]s\b|santa|\belmo\b|\blego\b|\bfamily\b|storytime|"
+                r"toddler|\bages? \d+\s*[-–]\s*1[0-7]\b")
 MATCHUP_RE = _rx(r"\bvs\.?\b|\bversus\b")
 
 def categorize(e):
     """Return (category, tags). Tries the source's own classification, then title keywords,
     then known venues, then whichever category's keywords appear most in the description."""
     title, desc = e["title"], e.get("description", "")
-    cat = (e.get("category_hint")
+    hint = e.get("category_hint")
+    cat = (LEGACY_CATEGORIES.get(hint, hint)
            or next((c for c, rx in CATEGORY_RULES if rx.search(title)), None)
            or next((c for c, rx in CITY_VENUE_RULES + VENUE_RULES if rx.search(e["venue"])), None))
     if not cat and desc:
         # descriptions are noisy, so score every category instead of taking the first hit
         hits, _, best = max((len(rx.findall(desc)), -i, c) for i, (c, rx) in enumerate(CATEGORY_RULES))
         cat = best if hits else None
-    cat = cat or "Other"
+    cat = cat or FALLBACK
     tags = []
     if HOLIDAY_RE.search(title):
         tags.append("holiday")
-    if cat == "Family & Kids" or FAMILY_RE.search(title) or "family" in e.get("tag_hints", ()):
+    if FAMILY_RE.search(title) or "family" in e.get("tag_hints", ()):
         tags.append("family")
     if e.get("_dt") and e.get("_end") and e["_end"] - e["_dt"] >= timedelta(days=2):
         tags.append("ongoing")  # multi-day run, e.g. a gallery exhibition
@@ -1135,7 +1139,7 @@ def use_city(slug):
     SILVERBIRD_CINEMAS = list(k.get("silverbird", []))
     FILMHOUSE_CINEMAS = list(k.get("filmhouse", []))
     TICKETMASTER_PLACE = dict(k.get("ticketmaster") or {})
-    CITY_VENUE_RULES = [(cat, _rx(p)) for cat, p in k.get("venueRules", {}).items()]
+    CITY_VENUE_RULES = [(LEGACY_CATEGORIES.get(cat, cat), _rx(p)) for cat, p in k.get("venueRules", {}).items()]
     unknown = {cat for cat, _ in CITY_VENUE_RULES} - set(CATEGORIES)
     assert not unknown, f"{slug}: venueRules use unknown categories {unknown}"
 

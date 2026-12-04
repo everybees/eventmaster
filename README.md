@@ -174,6 +174,34 @@ To make a requested city permanent (cinemas, local sources, venue rules), add it
 
 ## Categories and places
 
+**Nine categories** (`shared/categories.json`, read by the crawler, the API and the app), each with what goes in it
+(`CATEGORIES` in `crawler/classify.py`):
+
+| Category | What's in it |
+|---|---|
+| Music | concerts, choirs, DJs headlining, tribute acts |
+| Movies | screenings, film nights, festivals, premieres (films in cinemas have their own sheet) |
+| Stage | theatre, comedy, dance, drag, opera, kids' shows |
+| Culture | museums, galleries, lights, tours, talks, classes and workshops |
+| Community | meetups, trivia, causes, faith, networking, conferences |
+| Active | games, races, skating, fitness, yoga |
+| Nightlife | club nights, parties, karaoke |
+| Markets | markets, craft fairs, pop-ups |
+| Food & Drink | brunches, tastings, dinners, breakfast with Santa |
+
+- **Not categories, but filters across them all** (the app's first row of chips): Price, For kids (the `family`
+  tag), 18+ (`adults`), and Festive (`holiday`) while there are festive events.
+- **Films in cinemas** (rows with showtimes, from CinemaClock, Silverbird and Filmhouse) are cards in a stack of
+  their own, behind the "In cinemas" chip beside All, not in All (a city's 40 films would bury everything else):
+  new ones first ("1st week" in the cinema's listing), then the most widely shown. For kids: rated G or PG. Another
+  site's listing of one of those films stays out of the other stacks.
+- **One row of chips:** Filters (folded; it opens a row with Price, For kids, 18+ and Festive while they're chosen,
+  and says what's on when folded: "For kids", "Filters · 2"), All, In cinemas, then the categories.
+- **"Other"** is only the keyword rules' fallback when Claude isn't there to decide; it has no chip.
+- **The old categories** (until December 2026: Music & Concerts, Family & Kids, Professional & Learning…) are mapped
+  to today's wherever they turn up: events stored before, saved copies on phones, taps in the stats, blog articles'
+  cards, `?category=` in the API. The first crawl after the change classifies every event again.
+
 Each event gets one of the app's categories, and an event that isn't in the city is kept out of its feed.
 
 - **Claude decides** (`crawler/classify.py`), when `ANTHROPIC_API_KEY` is set. Each crawl sends its new or changed
@@ -188,7 +216,8 @@ Each event gets one of the app's categories, and an event that isn't in the city
 - **Prices fill in what the source left out:** a price in the source's own data always stands. Claude's is used only
   when the source gave none, and only what the listing's text says: an amount whose numbers aren't in the text is
   dropped, and "free" needs the text to say so (free, no cover, by donation…). Those events have `priceBy: "ai"`.
-- **Ages become tags:** `family` (as for Family & Kids) and `adults` (18+, 19+, 21+, adults only, a nightclub night),
+- **Ages become tags:** `family` (made for kids: what the For kids filter shows) and `adults` (18+, 19+, 21+, adults
+  only, a nightclub night),
   for a "No kids" or "Family" filter later.
 - **The source's labels:** a schema.org type more precise than Event ("MusicEvent"), its keywords or genre, and
   Ticketmaster's segment and genre, kept on the event as `sourceLabels`.
@@ -424,7 +453,7 @@ December’s first weekend in Winnipeg is a busy one…
 ```event
 id: evt_4356d86ab7fca3af
 title: Esprit Singers presents WINTER DAY
-category: Music & Concerts
+category: Music
 date: 2026-12-06
 place: Westworth United Church
 link: https://www.eventbrite.ca/e/…

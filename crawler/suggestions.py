@@ -49,7 +49,7 @@ HELP = {
     "price": "Free, 5000, 5000–20000, or empty when it isn't said",
     "currency": "NGN, CAD…; empty for the city's",
     "category": "empty: worked out from the title, as for crawled events; or one of: "
-                + ", ".join([*E.CATEGORIES, "Other"]),
+                + ", ".join([*E.CATEGORIES, E.FALLBACK]),
     "image": "a picture's address that keeps working (not an Instagram or Facebook one), or empty",
     "notes": "what the people who suggested it wrote; not stored with the event",
 }
@@ -185,8 +185,8 @@ def problems(draft):
         out.append("end is before start")
     if not text["url"].startswith(("https://", "http://")):
         out.append("url must be the event's page")
-    if text["category"] and text["category"] not in [*E.CATEGORIES, "Other"]:
-        out.append("category must be empty or one of: " + ", ".join([*E.CATEGORIES, "Other"]))
+    if text["category"] and text["category"] not in [*E.CATEGORIES, *E.LEGACY_CATEGORIES, E.FALLBACK]:
+        out.append("category must be empty or one of: " + ", ".join([*E.CATEGORIES, E.FALLBACK]))
     image = text["image"]
     if image and not image.startswith(("https://", "http://")):
         out.append("image must be a picture's address, or empty")
@@ -207,8 +207,8 @@ def event_doc(draft, now):
         sys.exit("Not added: it has ended, or it starts more than a year from now")
     category = str(draft.get("category") or "").strip()
     if category:
-        e["category"] = category
-        if category == "Family & Kids" and "family" not in e["tags"]:
+        e["category"] = E.LEGACY_CATEGORIES.get(category, category)  # an old name ("Arts & Theatre") is today's
+        if category == "Family & Kids" and "family" not in e["tags"]:  # families were a category; now a tag
             e["tags"].append("family")
     return L.to_doc(e)
 

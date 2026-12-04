@@ -69,9 +69,9 @@ class ToDoc(unittest.TestCase):
                   "times": ["12:10", "15:20"]}]
         (e,) = select(raw("The Cat in the Hat", "2026-11-23", "2026-11-26", source="CinemaClock (cinema showtimes)",
                           url="https://www.cinemaclock.com/movies/the-cat-in-the-hat-2026",
-                          category_hint="Movies & Film", _showtimes=shows))
+                          category_hint="Movies", _showtimes=shows))
         d = L.to_doc(e)
-        self.assertEqual(d["category"], "Movies & Film")
+        self.assertEqual(d["category"], "Movies")
         self.assertEqual(d["showtimes"], shows)
 
     def test_stable_id_survives_a_different_source_or_time(self):
@@ -454,9 +454,9 @@ class Suggestions(unittest.TestCase):
                                                 "_dt": datetime(2026, 12, 20, 18, tzinfo=E.LOCAL_TZ)}))
         self.assertEqual((d["city"], d["startLocal"], d["start"]), ("lagos", "2026-12-20T18:00",
                                                                      datetime(2026, 12, 20, 17, tzinfo=timezone.utc)))
-        self.assertEqual((d["category"], d["cost"], d["source"]), ("Nightlife & Parties", "Free", "Instagram"))
-        d = S.event_doc(self.draft(category="Family & Kids"), self.NOW)  # a category given wins
-        self.assertEqual((d["category"], d["tags"]), ("Family & Kids", ["family"]))
+        self.assertEqual((d["category"], d["cost"], d["source"]), ("Nightlife", "Free", "Instagram"))
+        d = S.event_doc(self.draft(category="Family & Kids"), self.NOW)  # a category given wins; an old name is today's
+        self.assertEqual((d["category"], d["tags"]), ("Community", ["family"]))
 
     def test_an_ended_event_isn_t_added(self):
         with self.assertRaises(SystemExit):
@@ -522,7 +522,7 @@ class Beyond30(unittest.TestCase):
         self.assertEqual((e["title"], e["venue"], e["address"]), ("80s & 90s Over 30s Daytime Clubbing", "Winnipeg Club", "1 Main St, Winnipeg"))
         self.assertEqual((e["price"], e["currency"], e["source"], e["description"]), ("25–30", "CAD", "Beyond 30", "Party! 🕒 Time: 4PM – 9PM"))
         (sel,) = E.select_events([e], E.build_parser().parse_args([]), NOW, NOW + timedelta(days=30))
-        self.assertEqual((sel["category"], L.to_doc(sel)["startLocal"]), ("Nightlife & Parties", "2026-12-12T16:00"))
+        self.assertEqual((sel["category"], L.to_doc(sel)["startLocal"]), ("Nightlife", "2026-12-12T16:00"))
 
     def test_cancelled_left_out_and_sold_out_said(self):
         self.listed = [self.event("Winnipeg", "Canada", "2026-12-12T21:00", name="Over 30s &#8211; WINNIPEG🕺 CANCELLED"),

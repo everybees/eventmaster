@@ -77,7 +77,7 @@ describe("the festive season", () => {
       ev({ title: "Christmas Craft Fair", category: "Markets & Fairs", startLocal: "2026-12-05" }),
       ev({ title: "Holiday Market", category: "Markets & Fairs", startLocal: "2026-12-19" }), // the same, listed twice
       ev({ title: "New Year’s Eve Gala", category: "Nightlife & Parties", startLocal: "2026-12-31T21:00" }),
-      ev({ title: "Breakfast with Santa", category: "Family & Kids", startLocal: "2026-12-06", price: { text: "", free: true, currency: null }, cost: "Free" }),
+      ev({ title: "Breakfast with Santa", category: "Food & Drink", tags: ["family"], startLocal: "2026-12-06", price: { text: "", free: true, currency: null }, cost: "Free" }),
       ev({ title: "Jazz night", startLocal: "2026-12-06" }),
     ];
     const p = festivePicks(events, WPG, TODAY);
@@ -96,7 +96,7 @@ describe("the festive season", () => {
 
   test("the draft: a guide in the festive series, with the app’s panel, gaps for a person, and questions", () => {
     const events = ["Holiday Market", "Christmas Craft Fair", "Nutcracker", "Carol Concert", "Breakfast with Santa"].map((title, i) =>
-      ev({ title, category: ["Markets & Fairs", "Markets & Fairs", "Arts & Theatre", "Music & Concerts", "Family & Kids"][i], startLocal: `2026-12-1${i}` }));
+      ev({ title, category: ["Markets", "Markets", "Stage", "Music", "Food & Drink"][i], tags: i === 4 ? ["family"] : [], startLocal: `2026-12-1${i}` }));
     const text = festiveDraft(WPG, festivePicks(events, WPG, TODAY), TODAY, "/blog/images/winnipeg-christmas-2026.png");
     const post = parsePost("blog/winnipeg/christmas-2026.md", "winnipeg", text);
     assert.equal(post.title, "Christmas in Winnipeg 2026: markets, shows and things to do");
@@ -131,7 +131,7 @@ describe("this weekend", () => {
       ev({ title: "Choir", startLocal: "2026-12-06T15:00" }),
       ev({ title: "Jazz", startLocal: "2026-12-04T20:00" }),
       ev({ title: "Makers’ Market", category: "Markets & Fairs", startLocal: "2026-12-05T10:00" }),
-      ev({ title: "Santa Brunch", category: "Family & Kids", startLocal: "2026-12-06T11:00" }),
+      ev({ title: "Santa Brunch", category: "Food & Drink", tags: ["family"], startLocal: "2026-12-06T11:00" }),
       ev({ title: "Next week’s gig", startLocal: "2026-12-11T20:00" }),
       ev({ title: "Investor networking", category: "Professional & Learning", startLocal: "2026-12-05T18:00" }),
     ];

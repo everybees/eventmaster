@@ -1,3 +1,4 @@
+import { categoryOf } from "../../shared/categories.ts";
 import type { Action, ApiEvent, InteractionContext, Popularity, Showtime, SwipeState } from "../../shared/types.ts";
 import { DEFAULT_CITY } from "./cities.mts";
 import { ticketsFor } from "./tickets.mts";
@@ -96,7 +97,7 @@ export function toApiEvent(d: EventDoc, popularity: Popularity | null = null): A
     id: d._id,
     city: d.city ?? DEFAULT_CITY,
     title: d.title,
-    category: d.category,
+    category: categoryOf(d.category), // an event stored before the categories changed has an old name
     tags: d.tags ?? [],
     start: d.start.toISOString(),
     end: d.end ? d.end.toISOString() : null,

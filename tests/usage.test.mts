@@ -123,7 +123,8 @@ describe("usage: one city", () => {
     assert.equal(u.via.pass.button, 1);
     assert.equal(u.answers.yes, 1);
     assert.deepEqual(u.didYouGo, { asked: 2, answered: 1 });
-    assert.deepEqual(u.categories.map((c) => [c.category, c.views, c.saves, c.passes, c.tickets]), [["Music & Concerts", 4, 1, 1, 1]]);
+    // stored under the old name, reported under today's (shared/categories.json)
+    assert.deepEqual(u.categories.map((c) => [c.category, c.views, c.saves, c.passes, c.tickets]), [["Music", 4, 1, 1, 1]]);
     assert.equal(u.topEvents[0].id, "L1");
     assert.deepEqual([u.topEvents[0].people.view, u.topEvents[0].people.save], [3, 1]);
   });

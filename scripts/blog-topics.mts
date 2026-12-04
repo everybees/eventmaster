@@ -4,6 +4,7 @@
 // no browser (tests/blog-topics.test.mts). scripts/blog-draft.mts reads the events and writes the files.
 // A draft has the facts from the listings, and [gaps like this] where a person writes; under each pick, a note
 // from its listing (an HTML comment, so it never shows on the page) to write from.
+import { categoryOf } from "../shared/categories.ts";
 import type { ApiEvent } from "../shared/types.ts";
 import type { CityInfo } from "../netlify/lib/cities.mts";
 import { dayText } from "../netlify/lib/event-text.mts";
@@ -73,19 +74,19 @@ export const SIGN_OFF = "Have fun swiping, and tell a friend to tell a friend: t
 // ---------- this weekend ----------
 
 interface Interest { heading: string; noun: string; max: number; test: (e: ApiEvent) => boolean }
-const is = (...categories: string[]) => (e: ApiEvent) => categories.includes(e.category);
+const is = (...categories: string[]) => (e: ApiEvent) => categories.includes(categoryOf(e.category));
+const forKids = (e: ApiEvent) => e.tags.includes("family");
 /** A weekend's picks, sorted by what people are into: movies first, then the outings. */
 const INTERESTS: Interest[] = [
-  { heading: "For the movie lovers", noun: "movies", max: 3, test: is("Movies & Film") },
-  { heading: "For the music lovers", noun: "live music", max: 3, test: is("Music & Concerts") },
-  { heading: "For the culture crowd", noun: "shows", max: 2, test: is("Arts & Theatre", "Exhibitions & Attractions", "Talks & Lectures") },
-  { heading: "For the shoppers", noun: "markets", max: 2, test: is("Markets & Fairs") },
+  { heading: "For the movie lovers", noun: "movies", max: 3, test: is("Movies") },
+  { heading: "For the music lovers", noun: "live music", max: 3, test: is("Music") },
+  { heading: "For the culture crowd", noun: "shows", max: 2, test: is("Stage", "Culture") },
+  { heading: "For the shoppers", noun: "markets", max: 2, test: is("Markets") },
   { heading: "For the foodies", noun: "food", max: 2, test: is("Food & Drink") },
-  { heading: "For the little ones", noun: "things for the kids", max: 2, test: is("Family & Kids") },
-  { heading: "For the night owls", noun: "parties", max: 2, test: is("Nightlife & Parties") },
-  { heading: "For the social butterflies", noun: "game nights", max: 2, test: is("Social, Dating & Games") },
-  { heading: "For the active ones", noun: "games to watch", max: 2, test: is("Sports & Outdoors", "Wellness") },
-  { heading: "For the big hearts", noun: "good causes", max: 1, test: is("Community & Fundraisers") },
+  { heading: "For the little ones", noun: "things for the kids", max: 2, test: forKids },
+  { heading: "For the night owls", noun: "parties", max: 2, test: is("Nightlife") },
+  { heading: "For the social butterflies", noun: "meetups", max: 2, test: is("Community") },
+  { heading: "For the active ones", noun: "games to watch", max: 2, test: is("Active") },
 ];
 const WEEKEND_MAX = 14;
 const CINEMA_FILMS = 2; // of the movie lovers' 3: the third is a screening or a film night, for the mix
@@ -113,7 +114,8 @@ export function weekendSections(events: ApiEvent[], fri: string, sun: string, sk
   const seen = new Set<string>();
   let n = 0;
   for (const { e } of ranked) {
-    const interest = INTERESTS.find((i) => i.test(e));
+    // made for kids goes to the little ones, whatever its category (a kids' show is Stage)
+    const interest = forKids(e) && !e.showtimes.length ? INTERESTS.find((i) => i.test === forKids) : INTERESTS.find((i) => i.test(e));
     if (n >= WEEKEND_MAX || !interest || seen.has(titleKey(e)) || chosen.get(interest)!.length >= interest.max) continue;
     if (e.showtimes.length && chosen.get(interest)!.filter((x) => x.showtimes.length).length >= CINEMA_FILMS) continue;
     chosen.get(interest)!.push(e);
@@ -200,33 +202,40 @@ const NEW_YEAR = /new year|\bnye\b|countdown|hogmanay/i;
 const PRIVATE = /\b(staff|employees?|office|corporate|members only|annual general meeting|agm|alumni|reunion)\b|\b(group|company|team) (christmas|holiday) (party|lunch|dinner)\b|^\d{4}\s+[^|]*\b(holiday|christmas)\s+(party|lunch|social|mixer)\s*$/i;
 const AT_HOME = /^(my|our) (house|home|place)\.?$/i;
 /** In Nigeria, December is Detty December: every concert, party and market of the month counts. */
-const DECEMBER_OUT = ["Music & Concerts", "Nightlife & Parties", "Markets & Fairs", "Food & Drink", "Arts & Theatre"];
+const DECEMBER_OUT = ["Music", "Nightlife", "Markets", "Food & Drink", "Stage"];
+/** Conferences and the like: listed, festive in name, but not a December night out. */
+const WORK = /\b(conference|summit|seminar|webinar|networking|training|workshop for (business|professionals)|expo)\b/i;
 const DETTY = /festival|carnival|\bball\b|concert|party|rave/i;
 
 export const isDetty = (city: Pick<CityInfo, "country">) => city.country === "NG";
 
 /** Whether it's a festive-season event the public can go to. */
 export function isFestive(e: ApiEvent, city: Pick<CityInfo, "country">): boolean {
-  if (PRIVATE.test(e.title) || e.category === "Professional & Learning" || AT_HOME.test(e.venue.name.trim())) return false;
+  if (PRIVATE.test(e.title) || WORK.test(e.title) || AT_HOME.test(e.venue.name.trim())) return false;
   if (e.tags.includes("holiday") || FESTIVE.test(e.title)) return true;
-  return isDetty(city) && (DECEMBER_OUT.includes(e.category) || DETTY.test(e.title));
+  return isDetty(city) && (DECEMBER_OUT.includes(categoryOf(e.category)) || DETTY.test(e.title));
 }
 
 interface SectionRule { heading: string; detty?: string; max: number; dettyMax?: number; test: (e: ApiEvent) => boolean }
-const of = (...categories: string[]) => (e: ApiEvent) => categories.includes(e.category);
+const of = (...categories: string[]) => (e: ApiEvent) => categories.includes(categoryOf(e.category));
 const LIGHTS = /parade|lighted|light(s)? (show|display|festival|tour|walk|up)|illuminat|\bglow\b/i;
+const LIGHTS_SECTION: SectionRule = { heading: "Lights and parades", max: 3, test: (e) => LIGHTS.test(e.title) };
+const KIDS_SECTION: SectionRule = { heading: "With the kids", max: 3, test: (e) => e.tags.includes("family") };
+/** The article's order. An event goes to the first that fits in ASSIGN's order: lights and kids before its category. */
 const SECTIONS: SectionRule[] = [
-  { heading: "Lights and parades", max: 3, test: (e) => LIGHTS.test(e.title) },
-  { heading: "Markets and fairs", detty: "Markets and pop-ups", max: 3, test: of("Markets & Fairs") },
-  { heading: "Shows, ballet and theatre", detty: "Art, theatre and culture", max: 3, test: of("Arts & Theatre", "Exhibitions & Attractions") },
-  { heading: "Concerts and carols", detty: "Concerts", max: 3, dettyMax: 5, test: of("Music & Concerts") },
-  { heading: "With the kids", max: 3, test: of("Family & Kids") },
-  { heading: "Festive films", detty: "Films", max: 2, test: of("Movies & Film") },
-  { heading: "Parties and nights out", max: 3, test: of("Nightlife & Parties", "Social, Dating & Games") },
+  LIGHTS_SECTION,
+  { heading: "Markets and fairs", detty: "Markets and pop-ups", max: 3, test: of("Markets") },
+  { heading: "Shows, ballet and theatre", detty: "Theatre and comedy", max: 3, test: of("Stage") },
+  { heading: "Museums, tours and workshops", detty: "Art and culture", max: 2, test: of("Culture") },
+  { heading: "Concerts and carols", detty: "Concerts", max: 3, dettyMax: 5, test: of("Music") },
+  KIDS_SECTION,
+  { heading: "Festive films", detty: "Films", max: 2, test: of("Movies") },
+  { heading: "Parties and nights out", max: 3, test: of("Nightlife") },
   { heading: "Food and drink", max: 2, test: of("Food & Drink") },
-  { heading: "Out and about", max: 2, test: of("Sports & Outdoors", "Wellness") },
-  { heading: "Giving back", detty: "Festivals and gatherings", max: 2, test: of("Community & Fundraisers", "Talks & Lectures", "Other") },
+  { heading: "Out and about", max: 2, test: of("Active") },
+  { heading: "Giving back", detty: "Festivals and gatherings", max: 2, test: of("Community", "Other") },
 ];
+const ASSIGN = [LIGHTS_SECTION, KIDS_SECTION, ...SECTIONS.filter((r) => r !== LIGHTS_SECTION && r !== KIDS_SECTION)];
 const NEW_YEAR_SECTION: SectionRule = { heading: "New Year’s Eve", max: 3, test: (e) => NEW_YEAR.test(e.title) };
 
 export interface Section { heading: string; picks: ApiEvent[] }
@@ -245,7 +254,7 @@ export function festivePicks(events: ApiEvent[], city: Pick<CityInfo, "country">
   const chosen = new Map<SectionRule, ApiEvent[]>(rules.map((r) => [r, []]));
   for (const { e } of ranked) {
     if (seen.has(titleKey(e))) continue;
-    const rule = NEW_YEAR_SECTION.test(e) ? NEW_YEAR_SECTION : SECTIONS.find((r) => r.test(e));
+    const rule = NEW_YEAR_SECTION.test(e) ? NEW_YEAR_SECTION : ASSIGN.find((r) => r.test(e));
     if (!rule || chosen.get(rule)!.length >= (isDetty(city) ? rule.dettyMax ?? rule.max : rule.max)) continue;
     chosen.get(rule)!.push(e);
     seen.add(titleKey(e));

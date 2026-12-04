@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { categoryOf } from "../../shared/categories.ts";
 import type { Action, Answer, ApiEvent, City, Rating, SwipeState, Via } from "../../shared/types.ts";
 import { deleteMyData, downloadMyData, fetchCities, fetchEvent, fetchEvents } from "./api.ts";
 import { CATEGORY_ORDER, styleFor } from "./categories.ts";
@@ -10,14 +11,18 @@ import { CardStack, type Decision, type StackHandle } from "./components/CardSta
 import { CityPicker } from "./components/CityPicker.tsx";
 import { Details } from "./components/Details.tsx";
 import {
-  IconBookmark, IconChevronDown, IconClock, IconCompass, IconPlus, IconRefresh, IconTicket, IconUndo, IconX,
+  IconBookmark, IconChevronDown, IconClock, IconCompass, IconFilm, IconKid, IconPlus, IconRefresh, IconSliders, IconSnow,
+  IconTicket, IconUndo, IconX,
 } from "./components/icons.tsx";
 import { ConsentBanner, PrivacyNotice } from "./components/Privacy.tsx";
 import { InstallPrompt, RemindersPrompt } from "./components/Prompts.tsx";
 import { Saved, upcoming } from "./components/Saved.tsx";
 import { linkIn, SuggestSheet } from "./components/Suggest.tsx";
 import { resetDeviceId } from "./device.ts";
-import { ALL, countByCategory, inCategory, inPrice, PRICE_LABEL, PRICES, remaining, type Price } from "./feed.ts";
+import {
+  ALL, CINEMAS, countByCategory, filmStack, forStack, inCategory, inCinemas, inFilters, inPrice, NO_FILTERS, PRICE_LABEL, PRICES, remaining,
+  type Filters, type Price, type Who,
+} from "./feed.ts";
 import { dismissInstall, installDismissed, promptInstall, useInstallWay } from "./install.ts";
 import {
   declineReminders, reminderPref, reminderSupport, remindable, remindersAvailable, syncReminders, turnOffReminders,
@@ -67,6 +72,8 @@ export function App() {
   const [category, setCategory] = useState(ALL);
   const [price, setPrice] = useState<Price>("any");
   const [priceOpen, setPriceOpen] = useState(false); // its options take room only while being chosen
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS); // who it's for and festive, across every category
+  const [filtersOpen, setFiltersOpen] = useState(false); // the filters take a row only while being chosen
   const [tab, setTab] = useState<"discover" | "saved">("discover");
   const [open, setOpen] = useState<ApiEvent | null>(null);
   const [toast, setToast] = useState("");
@@ -123,12 +130,25 @@ export function App() {
     setCategory(ALL);
   }
 
-  const queue = useMemo(() => remaining(events ?? [], store), [events, store]);
-  const priced = useMemo(() => inPrice(queue, price), [queue, price]);
+  // films in cinemas have a sheet of their own; the stack is everything else, through the filters, price and category
+  const queue = useMemo(() => forStack(remaining(events ?? [], store)), [events, store]);
+  const filtered = useMemo(() => inFilters(queue, filters), [queue, filters]);
+  const priced = useMemo(() => inPrice(filtered, price), [filtered, price]);
   const priceCounts = useMemo(
-    () => Object.fromEntries(PRICES.map((p) => [p, inPrice(queue, p).length])) as Record<Price, number>, [queue]);
+    () => Object.fromEntries(PRICES.map((p) => [p, inPrice(filtered, p).length])) as Record<Price, number>, [filtered]);
+  const filterCounts = useMemo(() => ({
+    kids: inFilters(queue, { ...filters, who: "kids" }).length,
+    adults: inFilters(queue, { ...filters, who: "adults" }).length,
+    festive: inFilters(queue, { ...filters, festive: true }).length,
+  }), [queue, filters]);
+  // films in cinemas: cards in a stack of their own, behind the In cinemas chip
+  const films = useMemo(() => inPrice(filmStack(events ?? [], store, filters), price), [events, store, filters, price]);
   const counts = useMemo(() => countByCategory(priced), [priced]);
-  const visible = useMemo(() => inCategory(priced, category), [priced, category]);
+  const toggleWho = (who: Exclude<Who, "all">) => setFilters((f) => ({ ...f, who: f.who === who ? "all" : who }));
+  // what's filtering, for the folded Filters chip: "For kids", or "Filters · 2"
+  const activeFilters = [price !== "any" && PRICE_LABEL[price], filters.who === "kids" && "For kids",
+    filters.who === "adults" && "18+", filters.festive && "Festive"].filter((x): x is string => Boolean(x));
+  const visible = useMemo(() => (category === CINEMAS ? films : inCategory(priced, category)), [films, priced, category]);
   const top = visible[0];
   // the saved copy, refreshed from the feed while the event is in it (new times, prices, ticket links)
   const savedEvents = useMemo(() => {
@@ -202,7 +222,9 @@ export function App() {
     if (!step) return;
     dispatch({ type: "undo" });
     track("undo", step.event.id, { restoredState: step.prev });
-    if (category !== ALL && step.event.category !== category) setCategory(step.event.category);
+    if (inCinemas(step.event)) setCategory(CINEMAS); // the card that comes back is in its stack
+    else if (category !== ALL && categoryOf(step.event.category) !== category) setCategory(categoryOf(step.event.category));
+    if (!inFilters([step.event], filters).length) setFilters(NO_FILTERS); // so the card that comes back is in sight
     say(`Undone: ${step.event.title}`);
   }
 
@@ -335,7 +357,8 @@ export function App() {
     prompt = <InstallPrompt way={installWay} onYes={() => void install(true)} onNo={() => void install(false)} />;
   }
 
-  const chips = [ALL, ...CATEGORY_ORDER.filter((c) => counts.get(c) || c === category)];
+  const chips = [ALL, ...(films.length || category === CINEMAS ? [CINEMAS] : []),
+    ...CATEGORY_ORDER.filter((c) => counts.get(c) || c === category)];
   const noCards = !top;
   let body: ReactNode;
   if (!city) {
@@ -363,9 +386,11 @@ export function App() {
       <EmptyState
         category={category}
         price={price}
+        filtered={filters !== NO_FILTERS}
         noneListed={inPrice(events, price).length === 0}
         hasSaved={savedEvents.length > 0}
         onAnyPrice={price !== "any" ? () => setPrice("any") : undefined}
+        onClearFilters={filters !== NO_FILTERS ? () => setFilters(NO_FILTERS) : undefined}
         onBrowseAll={category !== ALL && priced.length > 0 ? () => setCategory(ALL) : undefined}
         onRestart={Object.values(store.states).some((s) => s !== "saved") ? () => dispatch({ type: "restart" }) : undefined}
         onSuggest={() => setSuggesting({ link: "" })}
@@ -386,7 +411,10 @@ export function App() {
                     {city ? cityName(city) : "Pick a city"} <IconChevronDown size={22} weight={2.5} />
                   </button>
                 </h1>
-                <p className="subtitle">{!city ? "" : events ? `This month · ${priced.length} ${price === "any" ? "events" : price} to go` : "Loading…"}</p>
+                <p className="subtitle">{!city ? "" : !events ? "Loading…" : category === CINEMAS
+                  ? `In cinemas · ${films.length} ${films.length === 1 ? "film" : "films"} to see`
+                  : `This month · ${priced.length} ${
+                    price !== "any" ? price : filters.who === "kids" ? "for kids" : filters.who === "adults" ? "18+" : "events"} to go`}</p>
               </div>
             </div>
             <div className="header-actions">
@@ -405,23 +433,19 @@ export function App() {
               </button>
             </div>
           )}
-          <nav className="chips" aria-label="Filters">
-            <button type="button" className="chip price-chip" aria-expanded={priceOpen} aria-controls="price-options"
-              aria-pressed={price !== "any"} onClick={() => setPriceOpen((open) => !open)}>
-              <IconTicket size={16} />{price === "any" ? "Price" : PRICE_LABEL[price]}<IconChevronDown size={16} />
+          <nav className="chips" aria-label="Categories">
+            <button type="button" className="chip filters-chip" aria-expanded={filtersOpen} aria-controls="filter-options"
+              aria-pressed={activeFilters.length > 0} onClick={() => setFiltersOpen((open) => !open)}>
+              <IconSliders size={16} />
+              {activeFilters.length === 1 ? activeFilters[0] : activeFilters.length ? `Filters · ${activeFilters.length}` : "Filters"}
+              <IconChevronDown size={16} />
             </button>
-            {priceOpen && (
-              <span id="price-options" className="chip-group" role="group" aria-label="Price">
-                {PRICES.map((p) => (
-                  <button type="button" key={p} className="chip" aria-pressed={price === p}
-                    onClick={() => { setPrice(p); setPriceOpen(false); }}>
-                    {PRICE_LABEL[p]}<span className="count">{priceCounts[p]}</span>
-                  </button>
-                ))}
-              </span>
-            )}
             <span className="chip-divider" aria-hidden="true" />
-            {chips.map((c) => (
+            {chips.map((c) => c === CINEMAS ? (
+              <button type="button" key={c} className="chip cinema-chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
+                <IconFilm size={16} />In cinemas<span className="count">{films.length}</span>
+              </button>
+            ) : (
               <button type="button" key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
                 {c !== ALL && <span className="dot" style={{ background: styleFor(c).fill }} aria-hidden="true" />}
                 {c === ALL ? "All" : styleFor(c).short}
@@ -429,6 +453,45 @@ export function App() {
               </button>
             ))}
           </nav>
+          {filtersOpen && (
+            <div id="filter-options" className="chips filter-options" role="group" aria-label="Filters">
+              <button type="button" className="chip price-chip" aria-expanded={priceOpen} aria-controls="price-options"
+                aria-pressed={price !== "any"} onClick={() => setPriceOpen((open) => !open)}>
+                <IconTicket size={16} />{price === "any" ? "Price" : PRICE_LABEL[price]}<IconChevronDown size={16} />
+              </button>
+              {priceOpen && (
+                <span id="price-options" className="chip-group" role="group" aria-label="Price">
+                  {PRICES.map((p) => (
+                    <button type="button" key={p} className="chip" aria-pressed={price === p}
+                      onClick={() => { setPrice(p); setPriceOpen(false); }}>
+                      {PRICE_LABEL[p]}<span className="count">{priceCounts[p]}</span>
+                    </button>
+                  ))}
+                </span>
+              )}
+              {(filterCounts.kids > 0 || filters.who === "kids") && (
+                <button type="button" className="chip" aria-pressed={filters.who === "kids"} onClick={() => toggleWho("kids")}>
+                  <IconKid size={16} />For kids<span className="count">{filterCounts.kids}</span>
+                </button>
+              )}
+              {(filterCounts.adults > 0 || filters.who === "adults") && (
+                <button type="button" className="chip" aria-pressed={filters.who === "adults"} onClick={() => toggleWho("adults")}>
+                  18+<span className="count">{filterCounts.adults}</span>
+                </button>
+              )}
+              {(filterCounts.festive > 0 || filters.festive) && (
+                <button type="button" className="chip" aria-pressed={filters.festive}
+                  onClick={() => setFilters((f) => ({ ...f, festive: !f.festive }))}>
+                  <IconSnow size={16} />Festive<span className="count">{filterCounts.festive}</span>
+                </button>
+              )}
+              {activeFilters.length > 0 && (
+                <button type="button" className="chip plain-chip" onClick={() => { setFilters(NO_FILTERS); setPrice("any"); }}>
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
           <p className="hint" aria-live="polite">{toast || (top ? HINT : "")}</p>
 
           {body}
@@ -530,16 +593,21 @@ function NoEvents({ onReload, onSuggest }: { onReload(): void; onSuggest(): void
 /** You've swiped through everything (in this category). */
 /** You've swiped through everything (in this category, at this price). With a price chosen, most events are out of
  *  sight (their listings don't say a price), so it says so and offers them back. */
-function EmptyState({ category, price, noneListed, hasSaved, onAnyPrice, onBrowseAll, onRestart, onSuggest }: {
-  category: string; price: Price; noneListed: boolean; hasSaved: boolean; onAnyPrice?: () => void; onBrowseAll?: () => void;
-  onRestart?: () => void; onSuggest(): void;
+function EmptyState({
+  category, price, filtered, noneListed, hasSaved, onAnyPrice, onClearFilters, onBrowseAll, onRestart, onSuggest,
+}: {
+  category: string; price: Price; filtered: boolean; noneListed: boolean; hasSaved: boolean; onAnyPrice?: () => void;
+  onClearFilters?: () => void; onBrowseAll?: () => void; onRestart?: () => void; onSuggest(): void;
 }) {
   let note = "Check back soon for more.";
   if (price !== "any") note = "Most listings don’t say a price, so there may be more under Any price.";
+  else if (filtered) note = "There’s more without the filters.";
   else if (onRestart) note = "Start over to see the events you passed again.";
   else if (hasSaved) note = "Your saved events are in the Saved tab.";
-  let heading = category === ALL ? "You’re all caught up" : `No more ${styleFor(category).short} events`;
+  let heading = category === ALL ? "You’re all caught up"
+    : category === CINEMAS ? "That’s every film in cinemas" : `No more ${styleFor(category).short} events`;
   if (price !== "any") heading = noneListed ? `No ${price} events listed` : `That’s all the ${price} ones`;
+  else if (filtered) heading = "That’s all for these filters";
   return (
     <div className="stack">
       <div className="empty">
@@ -547,7 +615,12 @@ function EmptyState({ category, price, noneListed, hasSaved, onAnyPrice, onBrows
         <p>{note}</p>
         <div className="empty-actions">
           {onAnyPrice && <button type="button" className="bar-btn primary" onClick={onAnyPrice}>Show any price</button>}
-          {!onAnyPrice && onBrowseAll && <button type="button" className="bar-btn primary" onClick={onBrowseAll}>Browse all</button>}
+          {!onAnyPrice && onClearFilters && (
+            <button type="button" className="bar-btn primary" onClick={onClearFilters}>Show everything</button>
+          )}
+          {!onAnyPrice && !onClearFilters && onBrowseAll && (
+            <button type="button" className="bar-btn primary" onClick={onBrowseAll}>Browse all</button>
+          )}
           {onRestart && <button type="button" className="bar-btn" onClick={onRestart}>Start over</button>}
         </div>
         <SuggestLink onClick={onSuggest} />

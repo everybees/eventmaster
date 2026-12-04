@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Marked, type Tokens } from "marked";
 import cities from "../shared/cities.json" with { type: "json" };
-import { CATEGORY_STYLES } from "../web/src/categories.ts";
+import { styleFor } from "../web/src/categories.ts";
 import { dateBits, rangeText } from "../netlify/lib/event-text.mts";
 
 /** A city's part of a blog address: its slug, except where that would read badly. */
@@ -190,7 +190,7 @@ const minutes = (text: string) => Math.max(1, Math.ceil(text.split(/\s+/).filter
 
 function eventCard(text: string, city: string): string {
   const e = keyValues(text) as unknown as EventCard;
-  const style = CATEGORY_STYLES[e.category] ?? CATEGORY_STYLES.Other;
+  const style = styleFor(e.category); // an article written with an old name gets today's look
   const d = /^\d{4}-\d{2}-\d{2}$/.test(e.date ?? "") ? dateBits(e.date) : null;
   const when = e.when || (d ? longDate(e.date, cityCountry(city)).replace(/, \d{4}$|\s\d{4}$/, "") : "");
   return `<div class="card">

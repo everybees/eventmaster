@@ -34,10 +34,10 @@
         "Cinematheque (Winnipeg Film Group)": ["Dave Barber Cinematheque", "100 Arthur St"]
       },
       "venueRules": {
-        "Music & Concerts": "park theatre|times change|burton cummings|west end cultural|club regent",
-        "Nightlife & Parties": "pyramid cabaret",
-        "Exhibitions & Attractions": "qaumajuq|\\bthe leaf\\b|fortwhyte|assiniboine park",
-        "Arts & Theatre": "rainbow stage"
+        "Music": "park theatre|times change|burton cummings|west end cultural|club regent",
+        "Nightlife": "pyramid cabaret",
+        "Culture": "qaumajuq|\\bthe leaf\\b|fortwhyte|assiniboine park",
+        "Stage": "rainbow stage"
       }
     }
   },
@@ -62,9 +62,9 @@
       "sources": {},
       "sourceVenues": {},
       "venueRules": {
-        "Music & Concerts": "jack singer|bella concert hall|jubilee auditorium|palace theatre|commonwealth bar",
-        "Arts & Theatre": "arts commons|vertigo theatre|loose moose|lunchbox theatre",
-        "Exhibitions & Attractions": "glenbow|telus spark|calgary zoo|wilder institute|heritage park|studio bell"
+        "Music": "jack singer|bella concert hall|jubilee auditorium|palace theatre|commonwealth bar",
+        "Stage": "arts commons|vertigo theatre|loose moose|lunchbox theatre",
+        "Culture": "glenbow|telus spark|calgary zoo|wilder institute|heritage park|studio bell"
       }
     }
   },
@@ -360,7 +360,7 @@
       "filmhouse": ["Circle Mall", "Ikota", "Landmark", "Lekki IMAX", "Oniru", "Palms Lekki", "Surulere"],
       "sources": {},
       "sourceVenues": {},
-      "venueRules": {"Arts & Theatre": "terra kulture|\\bmuson\\b", "Music & Concerts": "afrika shrine"}
+      "venueRules": {"Stage": "terra kulture|\\bmuson\\b", "Music": "afrika shrine"}
     }
   },
   "abuja": {

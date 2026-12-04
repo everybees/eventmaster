@@ -130,6 +130,14 @@ h1, h2, h3, p { margin: 0; }
 .price-chip[aria-expanded="true"] svg:last-child { rotate: 180deg; }
 .chip-group { flex: none; display: flex; gap: 8px; }
 .chip-divider { flex: none; width: 2px; margin: 8px 2px; border-radius: 1px; background: var(--ink); opacity: 0.2; }
+/* one row: Filters (folded), the categories with In cinemas after All; the filters open in a row below while chosen */
+.filters-chip svg:last-child { transition: rotate 120ms; }
+.filters-chip[aria-expanded="true"] svg:last-child { rotate: 180deg; }
+.chips .chip svg { flex: none; }
+.chips:has(+ .filter-options) { padding-bottom: 6px; }
+.filter-options { padding-top: 4px; }
+.cinema-chip { background: #F9C7D9; }
+.plain-chip { border-style: dashed; background: none; }
 .hint {
   flex: none;
   height: 20px;

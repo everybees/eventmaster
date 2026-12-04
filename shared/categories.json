@@ -1,0 +1,19 @@
+{
+  "categories": ["Music", "Movies", "Stage", "Culture", "Community", "Active", "Nightlife", "Markets", "Food & Drink"],
+  "fallback": "Other",
+  "legacy": {
+    "Music & Concerts": "Music",
+    "Movies & Film": "Movies",
+    "Arts & Theatre": "Stage",
+    "Exhibitions & Attractions": "Culture",
+    "Talks & Lectures": "Culture",
+    "Family & Kids": "Community",
+    "Social, Dating & Games": "Community",
+    "Community & Fundraisers": "Community",
+    "Professional & Learning": "Community",
+    "Sports & Outdoors": "Active",
+    "Wellness": "Active",
+    "Nightlife & Parties": "Nightlife",
+    "Markets & Fairs": "Markets"
+  }
+}

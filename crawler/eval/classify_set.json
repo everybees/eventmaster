@@ -11,7 +11,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-03",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -27,7 +27,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -43,7 +43,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-24",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -59,7 +59,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Other",
+   "category": "Food & Drink",
    "where": "here"
   }
  },
@@ -75,7 +75,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-15",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -91,7 +91,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -107,7 +107,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-11-30",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -123,7 +123,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -139,7 +139,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -155,7 +155,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Other",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -171,7 +171,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-11-30",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -203,7 +203,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -219,7 +219,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -235,7 +235,7 @@
   "source": "Eventbrite (film)",
   "startLocal": "2026-12-17",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -251,7 +251,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-02",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -267,7 +267,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -283,7 +283,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -299,7 +299,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-24",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -315,7 +315,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Other",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -331,7 +331,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-26",
   "label": {
-   "category": "Sports & Outdoors",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -347,7 +347,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -363,7 +363,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -379,7 +379,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -395,7 +395,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-01",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -411,7 +411,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-10",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -427,7 +427,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-20",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -443,7 +443,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-20",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -459,7 +459,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -475,7 +475,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -491,7 +491,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-15",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -507,7 +507,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -523,7 +523,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-17",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -539,7 +539,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-11-30",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -555,7 +555,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -571,7 +571,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-15",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -587,7 +587,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -603,7 +603,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -619,7 +619,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-18",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -635,7 +635,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-09",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -651,7 +651,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -667,7 +667,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-02",
   "label": {
-   "category": "Family & Kids",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -683,7 +683,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -699,7 +699,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-03",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -715,7 +715,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-07",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -731,7 +731,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -747,7 +747,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -763,7 +763,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -779,7 +779,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Sports & Outdoors",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -795,7 +795,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Wellness",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -811,7 +811,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-13",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -827,7 +827,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Family & Kids",
+   "category": "Food & Drink",
    "where": "here"
   }
  },
@@ -859,7 +859,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-27",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -875,7 +875,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-02",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -891,7 +891,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-21",
   "label": {
-   "category": "Family & Kids",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -907,7 +907,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-14",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -923,7 +923,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-01",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -939,7 +939,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -955,7 +955,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -971,7 +971,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -987,7 +987,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-21",
   "label": {
-   "category": "Wellness",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -1003,7 +1003,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-09",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1019,7 +1019,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-20",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -1035,7 +1035,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-07",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1051,7 +1051,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -1066,10 +1066,7 @@
   "description": "",
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-15",
-  "label": {
-   "category": "Other",
-   "where": "here"
-  }
+  "label": null
  },
  {
   "id": "evt_05c691a599ab7a52",
@@ -1083,7 +1080,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -1099,7 +1096,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -1115,7 +1112,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1131,7 +1128,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1147,7 +1144,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1163,7 +1160,7 @@
   "source": "Beyond 30",
   "startLocal": "2026-12-05T16:00",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -1179,7 +1176,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1195,7 +1192,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-18",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1211,7 +1208,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1227,7 +1224,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -1243,7 +1240,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-13",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1259,7 +1256,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1275,7 +1272,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1291,7 +1288,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -1307,7 +1304,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-13",
   "label": {
-   "category": "Family & Kids",
+   "category": "Food & Drink",
    "where": "here"
   }
  },
@@ -1323,7 +1320,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-09",
   "label": {
-   "category": "Family & Kids",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -1339,7 +1336,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1355,7 +1352,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Sports & Outdoors",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -1371,7 +1368,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-13",
   "label": {
-   "category": "Sports & Outdoors",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -1387,7 +1384,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -1403,7 +1400,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-09",
   "label": {
-   "category": "Family & Kids",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -1419,7 +1416,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Family & Kids",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1435,7 +1432,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1451,7 +1448,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-11-30",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1483,7 +1480,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -1499,7 +1496,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -1515,7 +1512,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1531,7 +1528,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-03",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -1547,7 +1544,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -1563,7 +1560,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-26",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1579,7 +1576,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-01",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1595,7 +1592,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-18",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1611,7 +1608,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-23",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1627,7 +1624,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-10",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1643,7 +1640,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-07",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -1659,7 +1656,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-20",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1675,7 +1672,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1691,7 +1688,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-13",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1707,7 +1704,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Family & Kids",
+   "category": "Food & Drink",
    "where": "here"
   }
  },
@@ -1723,7 +1720,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-06",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -1739,7 +1736,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1755,7 +1752,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -1771,7 +1768,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-09",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -1787,7 +1784,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Community & Fundraisers",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1803,7 +1800,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1819,7 +1816,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-03",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1835,7 +1832,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -1851,7 +1848,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-23",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1867,7 +1864,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-03",
   "label": {
-   "category": "Social, Dating & Games",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1883,7 +1880,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-10",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -1899,7 +1896,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-02",
   "label": {
-   "category": "Exhibitions & Attractions",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -1915,7 +1912,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -1931,7 +1928,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1947,7 +1944,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-11-30",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -1963,7 +1960,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-16",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1979,7 +1976,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-10",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -1995,7 +1992,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Exhibitions & Attractions",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -2011,7 +2008,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -2027,7 +2024,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-20",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -2043,7 +2040,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-13",
   "label": {
-   "category": "Family & Kids",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -2059,7 +2056,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -2075,7 +2072,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-10",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -2091,7 +2088,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Family & Kids",
+   "category": "Culture",
    "where": "here"
   }
  },
@@ -2107,7 +2104,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -2123,7 +2120,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-11",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -2139,7 +2136,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-02",
   "label": {
-   "category": "Social, Dating & Games",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -2155,7 +2152,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-10",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -2171,7 +2168,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-07",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -2187,7 +2184,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-09",
   "label": {
-   "category": "Social, Dating & Games",
+   "category": "Community",
    "where": "here"
   }
  },
@@ -2202,10 +2199,7 @@
   "description": "",
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
-  "label": {
-   "category": "Other",
-   "where": "here"
-  }
+  "label": null
  },
  {
   "id": "evt_d0559379206b0f05",
@@ -2219,7 +2213,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-12",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -2234,10 +2228,7 @@
   "description": "",
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-01",
-  "label": {
-   "category": "Other",
-   "where": "here"
-  }
+  "label": null
  },
  {
   "id": "evt_7fd4cd2321492f94",
@@ -2251,7 +2242,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Arts & Theatre",
+   "category": "Stage",
    "where": "here"
   }
  },
@@ -2267,7 +2258,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-13",
   "label": {
-   "category": "Family & Kids",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -2283,7 +2274,7 @@
   "source": "AllEvents (movies & film)",
   "startLocal": "2026-12-22",
   "label": {
-   "category": "Movies & Film",
+   "category": "Movies",
    "where": "here"
   }
  },
@@ -2299,7 +2290,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-18",
   "label": {
-   "category": "Sports & Outdoors",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -2315,7 +2306,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-16",
   "label": {
-   "category": "Sports & Outdoors",
+   "category": "Active",
    "where": "here"
   }
  },
@@ -2331,7 +2322,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "elsewhere"
   }
  },
@@ -2347,7 +2338,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-02",
   "label": {
-   "category": "Markets & Fairs",
+   "category": "Markets",
    "where": "here"
   }
  },
@@ -2363,7 +2354,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-04",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -2379,7 +2370,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-19",
   "label": {
-   "category": "Music & Concerts",
+   "category": "Music",
    "where": "here"
   }
  },
@@ -2395,7 +2386,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-05",
   "label": {
-   "category": "Nightlife & Parties",
+   "category": "Nightlife",
    "where": "here"
   }
  },
@@ -2411,7 +2402,7 @@
   "source": "AllEvents (incl. Facebook events)",
   "startLocal": "2026-12-02",
   "label": {
-   "category": "Professional & Learning",
+   "category": "Community",
    "where": "here"
   }
  }

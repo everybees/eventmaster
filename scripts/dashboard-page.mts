@@ -1,7 +1,7 @@
 // The dashboard's page (scripts/dashboard.mts serves it): plain HTML with the charts drawn as SVG on the server, and
 // a little script for hover and keyboard reading. Every value from the database is escaped (event titles and city
 // names come from other sites and from people), and the page loads nothing from elsewhere.
-import { CATEGORY_STYLES } from "../web/src/categories.ts";
+import { styleFor } from "../web/src/categories.ts";
 import type { Action } from "../shared/types.ts";
 import { lastWeeks, returned, sharedShare, type Rates, type Usage, type Visits } from "./usage.mts";
 
@@ -379,7 +379,7 @@ function categoriesCard(u: Usage): string {
     ${rows.length ? `<div class="scroll"><table>
       <thead><tr><th>Category</th><th class="n">Cards seen</th><th>Saved share</th><th class="n">Details per 100 cards</th><th class="n">Ticket taps per 100 cards</th></tr></thead>
       <tbody>${rows.map((c) => {
-        const style = CATEGORY_STYLES[c.category] ?? CATEGORY_STYLES.Other;
+        const style = styleFor(c.category);
         const decisions = c.saves + c.passes + c.later;
         const share = decisions ? c.saves / decisions : 0;
         return `<tr><td class="cat"><i class="chip" style="background:${style.fill}"></i>${esc(style.short === "Other" && c.category !== "Other" ? c.category : style.short)}</td>

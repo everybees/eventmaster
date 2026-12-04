@@ -3,7 +3,7 @@ import { cityCurrency, cityName } from "./city.ts";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const TAG_LABELS: Record<string, string> = { holiday: "Holiday", family: "Family", ongoing: "On now" };
+const TAG_LABELS: Record<string, string> = { holiday: "Festive", family: "For kids", adults: "18+", ongoing: "On now" };
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** "2026-11-23" or "2026-11-23T19:00" (the city's wall-clock time, as listed) → a Date in the device's zone, for display only. */

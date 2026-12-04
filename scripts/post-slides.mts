@@ -2,7 +2,7 @@
 // shadows, Fredoka headlines, the meerkat). scripts/render.mts draws them; scripts/posts.mts fills them in.
 // Each page is self-contained (fonts and logo inlined), so it draws the same anywhere.
 import { readFileSync } from "node:fs";
-import { CATEGORY_STYLES } from "../web/src/categories.ts";
+import { styleFor } from "../web/src/categories.ts";
 
 export interface Size { width: number; height: number }
 export const POST: Size = { width: 1080, height: 1350 };  // Instagram's 4:5 portrait, the most room in the feed
@@ -91,7 +91,7 @@ const lookout = (h: number, right = 30, bottom = -30, sun = h * 1.15) => `
   <div class="sun" style="width:${sun}px;height:${sun}px;right:${right - sun * 0.3}px;bottom:${bottom - sun * 0.38}px"></div>
   <img class="mascot" src="${MASCOT}" alt="" style="height:${h}px;right:${right}px;bottom:${bottom}px">`;
 
-const styleOf = (category: string) => CATEGORY_STYLES[category] ?? CATEGORY_STYLES.Other;
+const styleOf = (category: string) => styleFor(category); // an old name looks like today's
 
 // ---------- a city's weekend ----------
 
@@ -231,14 +231,14 @@ function miniCard(category: string, style: string): string {
 
 /** Three cards fanned out: "everything in one stack". */
 export const artStack = () => `<div style="position:absolute;left:50%;top:40px;width:0;height:0">
-  ${miniCard("Music & Concerts", "left:-500px;top:60px;transform:rotate(-9deg)")}
-  ${miniCard("Movies & Film", "left:-30px;top:60px;transform:rotate(9deg)")}
-  ${miniCard("Markets & Fairs", "left:-255px;top:0;transform:rotate(-1deg)")}
+  ${miniCard("Music", "left:-500px;top:60px;transform:rotate(-9deg)")}
+  ${miniCard("Movies", "left:-30px;top:60px;transform:rotate(9deg)")}
+  ${miniCard("Markets", "left:-255px;top:0;transform:rotate(-1deg)")}
 </div>`;
 
 /** A card with the four swipes around it. */
 export const artSwipe = () => `<div style="position:absolute;left:50%;top:0;width:0;height:100%">
-  ${miniCard("Arts & Theatre", "left:-235px;top:70px;transform:rotate(-3deg)")}
+  ${miniCard("Stage", "left:-235px;top:70px;transform:rotate(-3deg)")}
   <span class="pill" style="position:absolute;left:-480px;top:330px;font-size:40px;box-shadow:8px 8px 0 var(--ink)">← Pass</span>
   <span class="pill" style="position:absolute;left:250px;top:330px;font-size:40px;background:var(--save);color:#fff;box-shadow:8px 8px 0 var(--ink)">Save →</span>
   <span class="pill" style="position:absolute;left:-125px;top:-6px;font-size:36px;background:var(--sky);box-shadow:8px 8px 0 var(--ink)">↑ Details</span>

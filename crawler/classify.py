@@ -33,50 +33,42 @@ AGES = ["all", "family", "adults", "unknown"]
 # Haiku 5.5's rates per token, for the run's report ($0.10 / $0.50 per million; cache reads a tenth of input)
 PRICE = {"claude-haiku-5-5": (0.10e-6, 0.50e-6)}
 
-# The app's categories (web/src/categories.ts, events.CATEGORY_RULES), with what goes in each.
+# The app's categories (shared/categories.json), with what goes in each. No "Other": every listing gets the closest.
 CATEGORIES = {
-    "Music & Concerts": "live music of any kind: concerts, gigs, tours, music festivals, choirs, orchestras, carol "
-                        "services and Messiah performances, tribute acts, a named band, singer or rapper performing, "
-                        "a DJ headlining a concert venue or arena, open mics for music",
-    "Movies & Film": "film screenings, premieres, film festivals, movie nights, concerts or plays shown in cinemas",
-    "Arts & Theatre": "plays, musicals, ballet and dance performances, opera, comedy and improv shows, drag shows "
-                      "and drag brunches, cabaret, poetry readings, circus, hands-on art sessions for adults "
-                      "(pottery, paint nights)",
-    "Exhibitions & Attractions": "art exhibitions, galleries, museums, light displays and seasonal attractions, "
-                                 "guided tours of a place, zoos",
-    "Family & Kids": "made for children or families: kids' shows and classes, storytime, photos with Santa, "
-                     "family days",
-    "Social, Dating & Games": "meetups, speed dating and singles events, trivia, board games, bingo, game nights, "
-                              "clubs that meet to socialize",
-    "Sports & Outdoors": "games and matches, races and runs, tournaments, hikes, skiing and skating, sports "
-                         "classes and leagues",
-    "Nightlife & Parties": "club nights (DJs at a nightclub), parties, raves, karaoke, bar crawls, New Year's Eve "
-                           "parties",
-    "Professional & Learning": "conferences, workshops, courses and certifications (first aid, CPR), networking, "
-                               "business and career events, webinars, trade shows for a profession",
-    "Talks & Lectures": "talks, lectures, panels, book launches, author events, Q&As where speaking is the event",
-    "Community & Fundraisers": "fundraisers, galas, charity events, community celebrations, parades, cultural "
-                               "festivals, religious services and church events (worship, thanksgiving services, "
-                               "crusades, prayer meetings)",
-    "Markets & Fairs": "markets, craft fairs, bazaars, flea markets, holiday markets, shows where vendors sell "
-                       "things (craft, antique, rock and gem shows)",
-    "Wellness": "yoga, meditation, sound baths, breathwork, healing, mindfulness, spa and self-care sessions",
-    "Food & Drink": "food festivals, tastings, brunches, dinners, cooking classes, wine, beer and spirits events",
-    "Other": "none of the above fits, or the listing says too little to tell what it is",
+    "Music": "live music of any kind: concerts, gigs, tours, music festivals, choirs, orchestras, carol services and "
+             "Messiah performances, tribute acts, a named band, singer or rapper performing, a DJ headlining a concert "
+             "venue or arena, open mics for music",
+    "Movies": "film screenings, premieres, film festivals, movie nights, concerts or plays shown in cinemas",
+    "Stage": "plays, musicals, ballet and dance performances, opera, comedy and improv shows, drag shows and drag "
+             "brunches, cabaret, poetry readings, circus, kids' shows and pantomimes",
+    "Culture": "art exhibitions, galleries, museums, light displays and seasonal attractions, guided tours of a place, "
+               "zoos, talks, lectures, panels, book launches, author events, and classes or workshops where you make "
+               "or learn something (pottery, painting, crafts, storytime)",
+    "Community": "meetups, speed dating and singles events, trivia, board games, bingo, game nights, clubs that meet to "
+                 "socialize, fundraisers, galas, charity events, community celebrations, parades, cultural festivals, "
+                 "religious services and church events (worship, thanksgiving services, crusades, prayer meetings), "
+                 "conferences, networking, business and career events, courses and certifications (first aid, CPR)",
+    "Active": "games and matches, races and runs, tournaments, hikes, skiing and skating, sports and fitness classes, "
+              "yoga, meditation, sound baths, breathwork, spa and self-care sessions",
+    "Nightlife": "club nights (DJs at a nightclub), parties, raves, karaoke, bar crawls, New Year's Eve parties",
+    "Markets": "markets, craft fairs, bazaars, flea markets, holiday markets, pop-up shops, shows where vendors sell "
+               "things (craft, antique, rock and gem shows)",
+    "Food & Drink": "food festivals, tastings, brunches, breakfasts and dinners (with Santa too), cooking and baking "
+                    "classes, wine, beer and spirits events",
 }
 
 SYSTEM = f"""You sort event listings for Meerkot, an app that shows what's on in one city at a time. The listings \
 come from ticket sites and event aggregators. For each listing, decide two things.
 
-1. category: what people will do there. Pick exactly one:
+1. category: what people will do there. Pick exactly one, the closest even when none fits well:
 {chr(10).join(f"- {name}: {what}" for name, what in CATEGORIES.items())}
 
-Something made for children or families is Family & Kids, whatever happens there (a kids' brunch, a kids' \
-painting class). Otherwise go by what people do there, not by the cause, the host or the place: a charity concert, \
-or a carol service or choir concert in a church, is Music & Concerts; a church's craft fair is Markets & Fairs. \
-Go by the event itself, not by words that happen to be in its name: a holiday concert is Music & Concerts, a \
-holiday market is Markets & Fairs, a "rock and gem show" is Markets & Fairs. When the title is just a performer's \
-name, use what you know about them (a band or a headlining DJ is Music & Concerts; a comedian is Arts & Theatre).
+Go by what people do there, not by who it's for, the cause, the host or the place: a kids' show is Stage, a kids' \
+painting class Culture, breakfast with Santa Food & Drink (who it's for is "ages", below); a charity concert, or a \
+carol service or choir concert in a church, is Music; a church's craft fair is Markets. Go by the event itself, not \
+by words that happen to be in its name: a holiday concert is Music, a holiday market is Markets, a "rock and gem \
+show" is Markets. When the title is just a performer's name, use what you know about them (a band or a headlining \
+DJ is Music; a comedian is Stage).
 
 2. where: whether it happens in the listing's city.
 - here: in the city, its suburbs, or a town, camp or venue within about an hour's drive of it (a town just outside \
@@ -99,7 +91,8 @@ currency: the amount's currency as a code ("CAD", "USD", "NGN", "GBP") when the 
 CAD, "₦" is NGN); "" when there's no amount.
 
 4. ages: who it's for.
-- family: made for children or families (as for the Family & Kids category).
+- family: made for children or families: kids' shows and classes, storytime, photos or breakfast with Santa, family \
+days.
 - adults: adults only: it says 18+, 19+, 21+ or adults only, or it's a nightclub night, a bar crawl, or a strip or \
 burlesque show. Not because it's in the evening, serves drinks or sounds grown-up: when in doubt, unknown.
 - all: it says all ages or everyone welcome, without being made for children.
@@ -313,7 +306,7 @@ def use(doc, ai, currency=None):
     doc["ai"] = ai
     doc["category"] = ai["category"]
     tags = [t for t in doc.get("tags", []) if t != "adults"]
-    if (ai["category"] == "Family & Kids" or ai.get("ages") == "family") and "family" not in tags:
+    if ai.get("ages") == "family" and "family" not in tags:
         tags.append("family")
     if ai.get("ages") == "adults" and "family" not in tags:
         tags.append("adults")

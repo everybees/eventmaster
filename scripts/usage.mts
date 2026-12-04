@@ -3,6 +3,7 @@
 // Activity counts only people who share their activity (the consent counts in `tallies` say how many said yes),
 // and a person is a device: someone on two phones counts twice. Visits and `everyone` are the counts with no ID
 // (netlify/lib/tally.mts): everyone unless they switched it off, but taps and visits, not people.
+import { categoryOf } from "../shared/categories.ts";
 import type { Db, Document } from "mongodb";
 import { ACTIONS, type Action } from "../shared/types.ts";
 import { DEFAULT_CITY, cityFilter, liveCities } from "../netlify/lib/cities.mts";
@@ -250,8 +251,9 @@ export async function usage(db: Db, options: UsageOptions = {}): Promise<Usage> 
   for (const r of a.categories) {
     const k = catField[r._id.a as keyof typeof catField];
     if (!k) continue;
-    const row = byCategory.get(r._id.c) ?? { category: r._id.c, views: 0, details: 0, saves: 0, passes: 0, later: 0, tickets: 0 };
-    byCategory.set(r._id.c, row);
+    const c = categoryOf(r._id.c); // taps from before the categories changed count under today's name
+    const row = byCategory.get(c) ?? { category: c, views: 0, details: 0, saves: 0, passes: 0, later: 0, tickets: 0 };
+    byCategory.set(c, row);
     row[k] += r.n;
   }
 

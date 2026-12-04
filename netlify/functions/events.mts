@@ -1,3 +1,4 @@
+import { categoryOf, storedNamesOf } from "../../shared/categories.ts";
 import type { Config } from "@netlify/functions";
 import type { Filter } from "mongodb";
 import type { EventsResponse } from "../../shared/types.ts";
@@ -12,7 +13,7 @@ const MAX_LIMIT = 500;
 
 /**
  * GET /api/events — a city's feed: every active event still on (or ahead), soonest first.
- *   ?city=calgary (default: the first city)  ?category=Movies%20%26%20Film  ?tag=family
+ *   ?city=calgary (default: the first city)  ?category=Movies (old names too)  ?tag=family
  *   ?from=2026-11-28  ?to=2026-11-30  ?limit=100
  */
 export default handler(async (req) => {
@@ -34,7 +35,7 @@ export default handler(async (req) => {
   };
   if (to) filter.start = { $lte: to };
   const category = q.get("category");
-  if (category) filter.category = category;
+  if (category) filter.category = { $in: storedNamesOf(categoryOf(category)) }; // today's name and the old ones
   const tag = q.get("tag");
   if (tag) filter.tags = tag;
   const limit = Math.min(Math.max(Number.parseInt(q.get("limit") ?? "", 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);

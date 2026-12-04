@@ -101,12 +101,14 @@ describe("GET /api/events", () => {
     const body = (await res.json()) as EventsResponse;
     assert.deepEqual(body.events.map((e) => e.id), [ID.film, ID.music, ID.later]);
     for (const e of body.events) assert.ok(validateEvent(e), JSON.stringify(validateEvent.errors));
+    assert.deepEqual(body.events.map((e) => e.category), ["Movies", "Music", "Music"], "stored with old names, sent with today's");
   });
 
   test("filters by category, tag and date range", async () => {
     const ids = async (qs: string) =>
       ((await (await eventsFn(get(`/api/events?${qs}`), ctx())).json()) as EventsResponse).events.map((e) => e.id);
     assert.deepEqual(await ids("category=Movies%20%26%20Film"), [ID.film]);
+    assert.deepEqual(await ids("category=Movies"), [ID.film], "today's name finds events stored under the old one");
     assert.deepEqual(await ids("tag=family"), [ID.film]);
     const inThreeDays = new Date(Date.now() + 3 * 24 * HOUR).toISOString();
     assert.deepEqual(await ids(`to=${inThreeDays}`), [ID.film, ID.music]);

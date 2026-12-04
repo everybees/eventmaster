@@ -51,3 +51,14 @@ export const IconRefresh = (p: IconProps) => (
 export const IconShare = (p: IconProps) => (
   <Svg {...p}><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="m16 6-4-4-4 4" /><path d="M12 2v13" /></Svg>
 );
+export const IconFilm = (p: IconProps) => (
+  <Svg {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4" /></Svg>
+);
+export const IconKid = (p: IconProps) => (
+  <Svg {...p}><circle cx="12" cy="6" r="3" /><path d="M12 9v7M8 13l4-2 4 2M9 21l3-5 3 5" /></Svg>
+);
+export const IconSnow = (p: IconProps) => <Svg {...p}><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" /></Svg>;
+export const IconChevronRight = (p: IconProps) => <Svg {...p}><path d="m9 6 6 6-6 6" /></Svg>;
+export const IconSliders = (p: IconProps) => (
+  <Svg {...p}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></Svg>
+);

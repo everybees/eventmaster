@@ -16,7 +16,7 @@ import { clockText, dateBits, dayText, firstTime, priceLabel, rangeText } from "
 import { todayIn } from "../netlify/lib/models.mts";
 import { zonedTime } from "../netlify/lib/reminders.mts";
 import {
-  addDays, EMOJI, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, tonightCaption, tonightPicks, weekendAhead,
+  addDays, emojiFor, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, tonightCaption, tonightPicks, weekendAhead,
   weekendCaption, weekendPicks,
 } from "./post-picks.mts";
 import {
@@ -147,7 +147,7 @@ function weekendPost(city: CityInfo, picks: ApiEvent[], fri: string, sun: string
     caption: weekendCaption(city, picks.map((e) => ({ ...e, title: shortTitle(e.title) })), fri, sun),
     notes: [
       "Check each pick's listing before posting (times and venues change). Leave one out with --skip and run it again:",
-      ...picks.map((e) => `${EMOJI[e.category] ?? "✨"} ${shortTitle(e.title)} (${e.id}): ${e.tickets?.url ?? e.url}`),
+      ...picks.map((e) => `${emojiFor(e.category)} ${shortTitle(e.title)} (${e.id}): ${e.tickets?.url ?? e.url}`),
       "Tag the venues and organizers that are on Instagram, in the photo and the caption: they often share it.",
     ],
   };
