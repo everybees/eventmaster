@@ -3,6 +3,7 @@ import { categoryOf } from "../../shared/categories.ts";
 import type { Action, Answer, ApiEvent, City, Rating, SwipeState, Via } from "../../shared/types.ts";
 import { deleteMyData, downloadMyData, fetchCities, fetchEvent, fetchEvents } from "./api.ts";
 import { CATEGORY_ORDER, styleFor } from "./categories.ts";
+import { CategoryIcon } from "./components/CategoryIcon.tsx";
 import {
   cachedCities, cityName, forgetRequest, rememberCities, rememberRequest, requestedCities, saveCity, savedCity,
 } from "./city.ts";
@@ -11,7 +12,7 @@ import { CardStack, type Decision, type StackHandle } from "./components/CardSta
 import { CityPicker } from "./components/CityPicker.tsx";
 import { Details } from "./components/Details.tsx";
 import {
-  IconBookmark, IconChevronDown, IconClock, IconCompass, IconFilm, IconKid, IconPlus, IconRefresh, IconSliders, IconSnow,
+  IconBookmark, IconChevronDown, IconClock, IconCompass, IconPlus, IconRefresh, IconSliders,
   IconTicket, IconUndo, IconX,
 } from "./components/icons.tsx";
 import { ConsentBanner, PrivacyNotice } from "./components/Privacy.tsx";
@@ -443,11 +444,11 @@ export function App() {
             <span className="chip-divider" aria-hidden="true" />
             {chips.map((c) => c === CINEMAS ? (
               <button type="button" key={c} className="chip cinema-chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
-                <IconFilm size={16} />In cinemas<span className="count">{films.length}</span>
+                <CategoryIcon category="Movies" />In cinemas<span className="count">{films.length}</span>
               </button>
             ) : (
               <button type="button" key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
-                {c !== ALL && <span className="dot" style={{ background: styleFor(c).fill }} aria-hidden="true" />}
+                <CategoryIcon category={c} />
                 {c === ALL ? "All" : styleFor(c).short}
                 <span className="count">{c === ALL ? priced.length : counts.get(c) ?? 0}</span>
               </button>
@@ -471,7 +472,7 @@ export function App() {
               )}
               {(filterCounts.kids > 0 || filters.who === "kids") && (
                 <button type="button" className="chip" aria-pressed={filters.who === "kids"} onClick={() => toggleWho("kids")}>
-                  <IconKid size={16} />For kids<span className="count">{filterCounts.kids}</span>
+                  <CategoryIcon category="For kids" />For kids<span className="count">{filterCounts.kids}</span>
                 </button>
               )}
               {(filterCounts.adults > 0 || filters.who === "adults") && (
@@ -482,7 +483,7 @@ export function App() {
               {(filterCounts.festive > 0 || filters.festive) && (
                 <button type="button" className="chip" aria-pressed={filters.festive}
                   onClick={() => setFilters((f) => ({ ...f, festive: !f.festive }))}>
-                  <IconSnow size={16} />Festive<span className="count">{filterCounts.festive}</span>
+                  <CategoryIcon category="Festive" />Festive<span className="count">{filterCounts.festive}</span>
                 </button>
               )}
               {activeFilters.length > 0 && (

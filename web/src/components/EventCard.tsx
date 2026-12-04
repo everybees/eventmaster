@@ -2,6 +2,7 @@ import type { ApiEvent } from "../../../shared/types.ts";
 import { styleFor } from "../categories.ts";
 import { dateParts, placeText, priceText, shortSource, tagText, untilText, whenText } from "../format.ts";
 import { EventMedia } from "./EventMedia.tsx";
+import { CategoryIcon } from "./CategoryIcon.tsx";
 import { IconClock, IconPin, IconTicket } from "./icons.tsx";
 
 /** The face of a card in the stack. */
@@ -15,7 +16,9 @@ export function EventCard({ event }: { event: ApiEvent }) {
   return (
     <>
       <EventMedia key={event.id} event={event} width={720} className="card-media">
-        <span className="pill media-cat" style={{ background: style.fill, color: style.on }}>{style.short}</span>
+        <span className="pill media-cat" style={{ background: style.fill, color: style.on }}>
+          <CategoryIcon category={event.category} size={16} />{style.short}
+        </span>
         {tags && <span className="pill media-tags">{tags}</span>}
         <div className="media-bottom">
           <span className="date-badge">

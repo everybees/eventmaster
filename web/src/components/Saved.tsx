@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Answer, ApiEvent, Rating } from "../../../shared/types.ts";
 import { styleFor } from "../categories.ts";
+import { CategoryIcon } from "./CategoryIcon.tsx";
 import { cityName } from "../city.ts";
 import { dateParts, endedAt } from "../format.ts";
 import { Brand } from "./Brand.tsx";
@@ -115,7 +116,7 @@ export function Saved(p: Props) {
                       <span className="saved-title">{e.title}</span>
                       <span className="saved-meta">
                         {going[e.id] && <span className="going-tag">Going</span>}
-                        {style.short} · {e.venue.name || cityName(e.city)}
+                        <CategoryIcon category={e.category} size={16} /> {style.short} · {e.venue.name || cityName(e.city)}
                       </span>
                     </span>
                   </button>

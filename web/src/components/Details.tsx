@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Action, ApiEvent, SwipeState, Tickets } from "../../../shared/types.ts";
 import { styleFor } from "../categories.ts";
+import { CategoryIcon } from "./CategoryIcon.tsx";
 import { cityName } from "../city.ts";
 import {
   dateParts, downloadIcs, mapsUrl, nextShowtimes, popularityText, priceNote, priceText, shareEvent, shortSource, tagText,
@@ -90,7 +91,9 @@ export function Details({ event, state, going, onGoing, onClose, onDecide, onUns
         </EventMedia>
         <div className="details-head">
           <div className="pills">
-            <span className="pill" style={{ background: style.fill, color: style.on }}>{event.category}</span>
+            <span className="pill" style={{ background: style.fill, color: style.on }}>
+              <CategoryIcon category={event.category} size={16} />{style.short}
+            </span>
             {tags && <span className="pill plain">{tags}</span>}
           </div>
           <h2 id="details-title">{event.title}</h2>

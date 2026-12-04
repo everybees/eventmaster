@@ -372,6 +372,7 @@ swiping in Winnipeg".
 | `/blog/winnipeg/weekend-2026-12-04` | That weekend's roundup, kept when the next one is up |
 | `/blog/winnipeg/christmas-2026` | A guide: here, the festive series' (`detty-december-2026` in Nigeria) |
 | `/blog/winnipeg/dunesday` | Dunesday: Dune: Part Three and Avengers: Doomsday, December 18, 2026 |
+| `/blog/winnipeg/new-years-eve` | New Year's Eve: the same address every year, refreshed each December (the title has the year) |
 | `/blog/rss.xml`, `/sitemap.xml`, `/robots.txt` | For feed readers and search engines |
 
 Lagos, Portugal (`lagos-pt` in the app) is `lagos-portugal` in blog addresses.
@@ -417,6 +418,7 @@ npm run dev:web                                 # then http://localhost:5173/blo
 ```sh
 npm run blog:draft -- --cities winnipeg,calgary,lagos --topic festive    # Christmas (Detty December in Nigeria) to New Year's Day
 npm run blog:draft -- --cities winnipeg,calgary,lagos --topic dunesday   # the two films, the city's cinemas, that weekend
+npm run blog:draft -- --cities winnipeg,calgary,lagos --topic newyear    # December 31, and December 29 to January 3
 ```
 
 - **Festive:** the city's festive events from today to New Year's Day (the crawler's `holiday` tag, or a festive
@@ -426,12 +428,21 @@ npm run blog:draft -- --cities winnipeg,calgary,lagos --topic dunesday   # the t
 - **Dunesday:** both films' cards once cinemas list them (about a week ahead: run it again then, with `--force`,
   and copy the cards into the written article); until then, the cinemas we follow. Then picks for December 18 to 20.
   Outside Canada and the US, a gap asks for the local opening date to be checked.
+- **New Year's Eve:** what's on December 31 (parties, live music, shows, dinners, crossover services, kids, games),
+  without sales like a season ticket's deposit, last year's listings still up ("31st December 2025 …"), or
+  exhibitions that happen to be open. Then "Before and after": the best of December 29 to January 3. No draft under 3
+  picks for the night: most parties are listed in December, so run it again with `--refresh` as they come in. Check
+  the ticket pages before writing: a sold-out night or last year's listing goes in `--skip`.
+- **`--refresh`:** drafts an article that's there again from the latest listings, keeping what a person wrote: its
+  settings, its opening, the heading and lines of each pick still in it, and any question added by hand. New picks
+  come with a gap to write; picks that are gone take their lines with them; `updated` is set. The drafted questions
+  are drafted again, with that day's numbers. (`--force` starts again from nothing.)
 - **Under each pick:** a note from its listing, in an HTML comment, to write from. It never shows on the page.
 - **What a person does:** the opening and a line on each pick, as for a roundup. Keep to what the listing says; when
   it doesn't give the venue or a time, say so. `--skip` takes out picks that aren't for the public.
 
-**A guide by hand:** write `blog/<city>/<slug>.md`, with `kind: guide`; `topic: festive` (or `dunesday`) puts it on
-that series' shelf.
+**A guide by hand:** write `blog/<city>/<slug>.md`, with `kind: guide`; `topic: festive` (or `dunesday`, `newyear`)
+puts it on that series' shelf.
 
 **An article's format:** a few settings at the top, then Markdown, with an `event` block wherever an event's card goes:
 
@@ -465,7 +476,7 @@ good for: families with kids
 
 - **`dek`:** the line under the title, and on the article's card. `description` is what search results show
   (keep it under 160 characters; longer is a problem the build reports).
-- **`topic`:** a series (`festive`, `dunesday`): its label, and a shelf on the front page.
+- **`topic`:** a series (`festive`, `dunesday`, `newyear`): its label, and a shelf on the front page.
 - **`price`, `good for`:** shown on the card. Only a price the listing gives.
 - **An `app` block** (`title:`, `text:`, `button:`, each optional) is a panel that sends people into the app, mid-article.
 - **A `## Questions people ask` section** (any heading starting "Questions" or "FAQ"): each `###` question and the

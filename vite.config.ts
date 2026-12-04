@@ -153,6 +153,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Category icons use an external SVG sprite; keep it available with the app offline.
+          globPatterns: ["**/*.{js,wasm,css,html,svg}"],
           importScripts: ["/push-sw.js"], // event reminders (web/public/push-sw.js)
           // the blog, the about page, the sitemap and robots.txt are pages of their own, not the app; nor are they kept offline
           navigateFallbackDenylist: [/^\/api\//, /^\/\.netlify\//, /^\/blog(\/|$)/, /^\/about\/?$/, /^\/(sitemap\.xml|robots\.txt)$/],
