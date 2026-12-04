@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-classify.py — each event's category, and whether it's in the city at all, from Claude (Anthropic's API).
+classify.py — each event's category, whether it's in the city at all, what it costs and who it's for, from Claude
+(Anthropic's API).
 
 The keyword rules (events.categorize) only see the words in a title, so "Handel's Messiah" or a band's name
 is "Other". And the sources' places can be wrong: AllEvents listed "Rawayana At Kaseya Center" in Lagos, with
@@ -10,19 +11,25 @@ load_to_mongo.py calls classify() on each crawl's new or changed events (a finge
 kept on each event, so an unchanged one isn't sent again), 25 to a request. Without ANTHROPIC_API_KEY, or when
 a request fails, events keep the keyword rules' category: a crawl never fails because of this.
 
-Only public listing text is sent: title, venue, address, description, source, date. Nothing about anyone.
+Only public listing text is sent: title, venue, address, description, source, date, the source's price and its own
+labels for the event. Nothing about anyone.
+
+Price and ages fill in what the source didn't say: a price the source's data gives always stands. An amount is kept
+only when its numbers are in the listing's own text, so a guessed price can't reach the app.
 
 To classify the events already in the database (once, after turning this on):
   python3 crawler/classify.py --city lagos      # one city's listed events
   python3 crawler/classify.py --all             # every city's
   python3 crawler/classify.py --all --dry-run   # what would change, without writing
 """
-import argparse, hashlib, json, os, sys
+import argparse, hashlib, json, os, re, sys
 from datetime import datetime, timezone
 
 MODEL = os.environ.get("CLASSIFY_MODEL") or "claude-haiku-5-5"
 GROUP = 25  # listings per request
 WHERE = ["here", "elsewhere", "online", "unsure"]
+PRICES = ["free", "paid", "unknown"]
+AGES = ["all", "family", "adults", "unknown"]
 # Haiku 5.5's rates per token, for the run's report ($0.10 / $0.50 per million; cache reads a tenth of input)
 PRICE = {"claude-haiku-5-5": (0.10e-6, 0.50e-6)}
 
@@ -81,6 +88,26 @@ address.
 - online: it only happens online (livestream, Zoom, webinar).
 - unsure: the listing contradicts itself and you can't tell.
 
+3. price: what the listing says about paying to get in.
+- free: it says so (free, free admission, no cover, by donation, pay what you can).
+- paid: it says there's a charge (a price, tickets to buy, a cover charge, a registration fee).
+- unknown: it doesn't say. Don't guess from the kind of event: plenty of concerts are free and plenty of markets \
+charge.
+amount: for paid, the price as numbers only: "25", or the lowest and highest "15–30" when it lists several; "" when no \
+amount is written. Copy the numbers from the listing; never estimate.
+currency: the amount's currency as a code ("CAD", "USD", "NGN", "GBP") when the listing shows one ("$" in Canada is \
+CAD, "₦" is NGN); "" when there's no amount.
+
+4. ages: who it's for.
+- family: made for children or families (as for the Family & Kids category).
+- adults: adults only: it says 18+, 19+, 21+ or adults only, or it's a nightclub night, a bar crawl, or a strip or \
+burlesque show. Not because it's in the evening, serves drinks or sounds grown-up: when in doubt, unknown.
+- all: it says all ages or everyone welcome, without being made for children.
+- unknown: none of these is clear.
+
+Some listings carry hints from their source: "price" is what the source's data says about the price, and "labels" \
+are what the source calls the event. Use them, but the listing's own words win when they disagree.
+
 reason: a few words on what decided it, e.g. "Rawayana is a band; Kaseya Center is in Miami"."""
 
 
@@ -96,9 +123,13 @@ def schema():
                         "id": {"type": "string"},
                         "category": {"type": "string", "enum": list(CATEGORIES)},
                         "where": {"type": "string", "enum": WHERE},
+                        "price": {"type": "string", "enum": PRICES},
+                        "amount": {"type": "string"},
+                        "currency": {"type": "string"},
+                        "ages": {"type": "string", "enum": AGES},
                         "reason": {"type": "string"},
                     },
-                    "required": ["id", "category", "where", "reason"],
+                    "required": ["id", "category", "where", "price", "amount", "currency", "ages", "reason"],
                     "additionalProperties": False,
                 },
             },
@@ -108,12 +139,21 @@ def schema():
     }
 
 
+def source_price(doc):
+    """The price as the source gave it ("" when it gave none, or when the one on the document came from Claude)."""
+    if doc.get("priceBy") == "ai":
+        return ""
+    p = doc.get("price") or {}
+    text = p.get("text") or ("Free" if p.get("free") else "")
+    return f"{text} {p.get('currency') or ''}".strip() if text else ""
+
+
 def fingerprint(doc):
     """What a classification was made from: the listing, the model and the instructions. A new one is needed only
     when one of them changes (so a change to the instructions has every event classified again)."""
     v = doc.get("venue") or {}
     text = json.dumps([doc.get("title", ""), v.get("name", ""), v.get("address", ""), doc.get("description", ""), MODEL,
-                       SYSTEM])
+                       SYSTEM, source_price(doc), doc.get("sourceLabels") or []])
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
@@ -123,8 +163,35 @@ def listing(doc):
     return {k: val for k, val in {
         "id": doc["_id"], "title": doc.get("title", ""), "venue": v.get("name", ""), "address": v.get("address", ""),
         "date": (doc.get("startLocal") or "")[:10], "source": doc.get("source", ""),
+        "price": source_price(doc), "labels": doc.get("sourceLabels") or [],
         "description": doc.get("description", ""),
     }.items() if val}
+
+
+def stated(amount, doc):
+    """Whether every number in an amount is in the listing's own text (title, description, the source's price)."""
+    nums = re.findall(r"\d+(?:\.\d+)?", amount.replace(",", ""))
+    text = " ".join([doc.get("title", ""), doc.get("description", ""), source_price(doc)]).replace(",", "")
+    have = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)}
+    return bool(nums) and all(float(n) in have for n in nums)
+
+
+FREE_TEXT = re.compile(r"\b(free|no cover|no charge|no cost|complimentary|by donation|pay what you can|pwyc)\b", re.I)
+
+
+def answer(a, doc):
+    """One of Claude's answers as stored: category, place, price and ages. An amount not in the listing's text is
+    dropped (the event stays paid, with no amount), and "free" needs the listing to say so."""
+    price = a.get("price") if a.get("price") in PRICES else "unknown"
+    if price == "free" and not FREE_TEXT.search(" ".join([doc.get("title", ""), doc.get("description", ""), source_price(doc)])):
+        price = "unknown"
+    amount = re.sub(r"\s*[-–]\s*", "–", (a.get("amount") or "").strip()) if price == "paid" else ""
+    if amount and not (re.fullmatch(r"\d+(?:\.\d+)?(?:–\d+(?:\.\d+)?)?", amount) and stated(amount, doc)):
+        amount = ""
+    currency = (a.get("currency") or "").upper()
+    return {"category": a["category"], "where": a["where"], "price": price, "amount": amount,
+            "currency": currency if amount and re.fullmatch(r"[A-Z]{3}", currency) else "",
+            "ages": a.get("ages") if a.get("ages") in AGES else "unknown", "reason": a.get("reason", "")[:200]}
 
 
 def city_line(city):
@@ -135,7 +202,8 @@ def city_line(city):
 
 
 def classify(docs, city, client=None, log=print, second_look=True):
-    """{event id: {"category", "where", "reason"}} for the documents Claude answered for, and the request's
+    """{event id: {"category", "where", "price", "amount", "currency", "ages", "reason"}} for the documents Claude
+    answered for (answer()), and the request's
     numbers ({"sent", "answered", "requests", "failed", "cost"}). Documents it didn't answer for are left out.
 
     An event put elsewhere is kept out of the city's feed, the costliest mistake to get wrong, so those get a second
@@ -154,7 +222,7 @@ def classify(docs, city, client=None, log=print, second_look=True):
     results = {}
     for i in range(0, len(docs), GROUP):
         group = docs[i:i + GROUP]
-        ids = {d["_id"] for d in group}
+        ids = {d["_id"]: d for d in group}
         stats["requests"] += 1
         try:
             response = client.messages.create(
@@ -194,8 +262,8 @@ def classify(docs, city, client=None, log=print, second_look=True):
             continue
         for a in answers:
             if a.get("id") in ids and a.get("category") in CATEGORIES and a.get("where") in WHERE:
-                results[a["id"]] = {"category": a["category"], "where": a["where"], "reason": a.get("reason", "")[:200]}
-        stats["failed"] += len(ids - results.keys())
+                results[a["id"]] = answer(a, ids[a["id"]])
+        stats["failed"] += len(ids.keys() - results.keys())
     stats["answered"] = len(results)
     away = [d for d in docs if results.get(d["_id"], {}).get("where") == "elsewhere"]
     if away and second_look:
@@ -215,12 +283,13 @@ def apply(docs, known, city, now, client=None, log=print):
     sent. A document Claude puts elsewhere gets status "elsewhere", so it's stored but not listed. Returns the
     numbers for the run's report, with the titles put elsewhere."""
     fresh, reused = [], 0
+    currency = city.get("currency")
     for d in docs:
         if d.get("showtimes"):
             continue
         k = known.get(d["_id"])
         if k and k.get("fingerprint") == fingerprint(d):
-            use(d, k)
+            use(d, k, currency)
             reused += 1
         else:
             fresh.append(d)
@@ -229,30 +298,48 @@ def apply(docs, known, city, now, client=None, log=print):
     for d in fresh:
         r = results.get(d["_id"])
         if r:
-            use(d, {**r, "rules": d["category"], "model": MODEL, "fingerprint": fingerprint(d), "at": now})
+            use(d, {**r, "rules": d["category"], "model": MODEL, "fingerprint": fingerprint(d), "at": now}, currency)
     stats["reused"] = reused
+    stats["priced"] = sum(d.get("priceBy") == "ai" for d in docs)
+    stats["adults"] = sum("adults" in d.get("tags", []) for d in docs)
     stats["elsewhere"] = [f"{d['title']} ({d['ai']['reason']})" for d in docs if d.get("status") == "elsewhere"]
     return stats
 
 
-def use(doc, ai):
-    """Puts a classification on a document: its category, and status "elsewhere" when it isn't in the city (back to
-    "active" when a new classification puts it here after all)."""
+def use(doc, ai, currency=None):
+    """Puts a classification on a document: its category; status "elsewhere" when it isn't in the city (back to
+    "active" when a new classification puts it here after all); a price when the source gave none (`currency`: the
+    city's, for an amount without one); and the "family" or "adults" tag."""
     doc["ai"] = ai
     doc["category"] = ai["category"]
-    if ai["category"] == "Family & Kids" and "family" not in doc.get("tags", []):
-        doc["tags"] = [*doc.get("tags", []), "family"]
+    tags = [t for t in doc.get("tags", []) if t != "adults"]
+    if (ai["category"] == "Family & Kids" or ai.get("ages") == "family") and "family" not in tags:
+        tags.append("family")
+    if ai.get("ages") == "adults" and "family" not in tags:
+        tags.append("adults")
+    doc["tags"] = tags
     if ai["where"] == "elsewhere":
         doc["status"] = "elsewhere"
     elif doc.get("status") == "elsewhere":
         doc["status"] = "active"
+    if doc.get("priceBy") == "ai" or doc.get("cost", "Unknown") == "Unknown":
+        price = ai.get("price", "unknown")
+        if price == "unknown":
+            if doc.pop("priceBy", None) == "ai":  # an earlier answer's price, which this one doesn't give
+                doc["cost"], doc["price"] = "Unknown", {"text": "", "free": None, "currency": None}
+        else:
+            amount = ai.get("amount", "") if price == "paid" else ""
+            doc["cost"], doc["priceBy"] = ("Free" if price == "free" else "Paid"), "ai"
+            doc["price"] = {"text": amount, "free": price == "free",
+                            "currency": (ai.get("currency") or currency) if amount else None}
 
 
 def report_line(stats):
     if stats.get("off"):
         return "  Classifying: off (set ANTHROPIC_API_KEY); categories from the keyword rules"
     line = (f"  Classifying ({MODEL}): {stats['answered']} of {stats['sent']} new or changed events, "
-            f"{stats['reused']} unchanged reused" + (f", about ${stats['cost']:.3f}" if MODEL in PRICE else ""))
+            f"{stats['reused']} unchanged reused" + (f", about ${stats['cost']:.3f}" if MODEL in PRICE else "")
+            + f"; a price from the listing's text for {stats.get('priced', 0)}, {stats.get('adults', 0)} adults only")
     if stats["failed"]:
         line += f"; {stats['failed']} kept the rules' category"
     return line
@@ -300,7 +387,8 @@ def main():
                       f" | {d['title'][:60]} | {d['ai']['reason']}")
             if not args.dry_run:
                 ops = [UpdateOne({"_id": d["_id"]}, {"$set": {"ai": d["ai"], "category": d["category"], "tags": d["tags"],
-                                                              "status": d.get("status", "active")}})
+                                                              "status": d.get("status", "active"), "cost": d.get("cost", "Unknown"),
+                                                              "price": d.get("price"), "priceBy": d.get("priceBy")}})
                        for d in docs if d.get("ai")]
                 if ops:
                     db.events.bulk_write(ops, ordered=False)

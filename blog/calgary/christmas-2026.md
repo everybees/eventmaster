@@ -7,7 +7,7 @@ kind: guide
 topic: festive
 author: Meerkot
 cover: /blog/images/calgary-christmas-2026.png
-draft: true
+draft: false
 ---
 
 Calgary goes all in on December. Heritage Park’s Once Upon a Christmas, Alberta Ballet’s Nutcracker, two weekends of holiday markets at the BMO Centre and Jann Arden with a holiday orchestra are all on before the 25th, and Ranchman’s throws a free Christmas party for all ages.

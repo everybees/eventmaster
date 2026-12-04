@@ -7,7 +7,7 @@ kind: guide
 topic: festive
 author: Meerkot
 cover: /blog/images/lagos-detty-december-2026.png
-draft: true
+draft: false
 ---
 
 Detty December is Lagos at its loudest: everyone’s home, the beaches are full and there’s a concert or a party every night from the first weekend to New Year’s Eve. This year Davido has three nights at the Wole Soyinka Centre, the Detty December Fest runs for nearly two weeks, and the markets and brunches fill up fast.

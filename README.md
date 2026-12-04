@@ -90,7 +90,12 @@ crawl all read it. The first entry is the default city. To add a city:
      `https://www.filmhouseng.com/llms.txt`. Filmhouse doesn't say which city each is in: check their addresses.
    - **`allEventsPages`:** AllEvents pages to use instead of the usual `/<city>/all` and film pages. Check that
      the usual pages carry event data; in Lagos and Abuja only the city's home page does.
-   - **The city's own event pages** that use schema.org markup (`sources`)
+   - **The city's own event pages** that use schema.org markup (`sources`): a listing page with every event's data
+     on it, like Tourism Winnipeg or Downtown Winnipeg BIZ (`{page}` in the address for its pages)
+   - **`linkedSources`:** sites with a page per event, read through a sitemap or a listing page: `index` (the sitemap
+     or listing), `links` (a pattern for the event pages' addresses), `max` (how many to read). Winnipeg has Travel
+     Manitoba (its event sitemap) and The Forks (its calendar's links). Each page is read at most once a day; the
+     pages read are kept in `sourcePages` for the next runs. Check the site's robots.txt allows it first.
    - **`venueRules`** for well-known venues that mostly host one kind of event
    - **`towns`:** other names the city's events go by, for sources that file events by town (Beyond 30):
      Kitchener-Waterloo's include Cambridge
@@ -172,11 +177,32 @@ To make a requested city permanent (cinemas, local sources, venue rules), add it
 Each event gets one of the app's categories, and an event that isn't in the city is kept out of its feed.
 
 - **Claude decides** (`crawler/classify.py`), when `ANTHROPIC_API_KEY` is set. Each crawl sends its new or changed
-  listings to Claude Haiku 5.5, 25 to a request: the title, venue, address, description, source and date (public
-  listing text, nothing about anyone). For each it answers with:
+  listings to Claude Haiku 5.5, 25 to a request: the title, venue, address, description, source and date, with the
+  source's own price and labels for the event as hints (public listing text, nothing about anyone). For each it
+  answers with:
   - a category;
   - where it is: here, elsewhere, online, or unsure;
+  - the price, as the listing states it: free, paid (with the amount and currency when written), or unknown;
+  - who it's for: family, adults only, all ages, or unknown;
   - a few words on why.
+- **Prices fill in what the source left out:** a price in the source's own data always stands. Claude's is used only
+  when the source gave none, and only what the listing's text says: an amount whose numbers aren't in the text is
+  dropped, and "free" needs the text to say so (free, no cover, by donation…). Those events have `priceBy: "ai"`.
+- **Ages become tags:** `family` (as for Family & Kids) and `adults` (18+, 19+, 21+, adults only, a nightclub night),
+  for a "No kids" or "Family" filter later.
+- **The source's labels:** a schema.org type more precise than Event ("MusicEvent"), its keywords or genre, and
+  Ticketmaster's segment and genre, kept on the event as `sourceLabels`.
+- **The same event from two sources:** the first listing stays, and takes a price, description, picture or labels
+  only the other has. One with the year in its title ("2026 Cannes Lions…") and one without are the same event.
+- **One card per event a day** (`crawler/dedupe.py`, after classifying): listings on the same day with similar titles,
+  or at a quiet venue (up to 4 listings that day), are a lookalike group, and Claude says which are the same event
+  ("Elmo's Got the Moves" and "Sesame Street Live" at the Burton Cummings) and which only sound alike (two Breakfasts
+  with Santa). It also says where each set is: two named venues are two events, whatever the names, unless one is
+  the other's other name (the Wole Soyinka Centre is the former National Theatre). The card that says the most stays
+  (tickets, price, description, picture), takes what the others had and their other showtimes that day; the others
+  get status `duplicate` and `duplicateOf`, stored but not listed. Each group's answer is kept (`duplicateChecks`), so
+  it's asked about once, and the same card keeps staying. Without a key, only the plainest merge: the same venue, one
+  title's words all in the other's. Saved copies on phones aren't affected.
 - **Why:** the keyword rules only see the words in a title, so "Handel's Messiah" or a band's name was "Other" (27% of
   events). The sources' places can be wrong too: AllEvents listed "Rawayana At Kaseya Center" in Lagos, with Lagos's
   coordinates, though the Kaseya Center is in Miami.

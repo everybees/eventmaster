@@ -25,7 +25,7 @@ export interface EventDoc {
   ticketCheckedAt?: Date | null;
   source: string;
   showtimes: (Omit<Showtime, "tickets"> & { tickets?: string[] })[]; // older crawls have no ticket links
-  status: "active" | "removed";
+  status: "active" | "removed" | "elsewhere" | "duplicate"; // elsewhere, duplicate: stored, not listed (crawler/)
   visibleUntil: Date;
   expireAt: Date;
   firstSeen?: Date;

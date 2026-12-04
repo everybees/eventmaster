@@ -17,7 +17,18 @@
       ],
       "sources": {
         "Tourism Winnipeg": ["https://www.tourismwinnipeg.com/events"],
-        "Cinematheque (Winnipeg Film Group)": ["https://winnipegfilmgroup.com/cinematheque/"]
+        "Cinematheque (Winnipeg Film Group)": ["https://winnipegfilmgroup.com/cinematheque/"],
+        "Downtown Winnipeg BIZ": ["https://downtownwinnipegbiz.com/events/", "https://downtownwinnipegbiz.com/events/list/page/2/"]
+      },
+      "linkedSources": {
+        "Travel Manitoba": {
+          "index": "https://www.travelmanitoba.com/sitemaps-1-event-default-1-sitemap.xml",
+          "links": "^https://www\\.travelmanitoba\\.com/events/[^/]+/$", "max": 150
+        },
+        "The Forks": {
+          "index": "https://www.theforks.com/events/calendar-of-events",
+          "links": "/events/calendar-of-events/event/\\d+$", "max": 40
+        }
       },
       "sourceVenues": {
         "Cinematheque (Winnipeg Film Group)": ["Dave Barber Cinematheque", "100 Arthur St"]

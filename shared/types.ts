@@ -106,7 +106,7 @@ export interface ApiEvent {
   city: string;               // a City slug
   title: string;
   category: string;
-  tags: string[];             // holiday, family, ongoing
+  tags: string[];             // holiday, family, adults (18+, from the classifier), ongoing
   start: string;              // ISO instant (UTC), for sorting
   end: string | null;
   startLocal: string;         // the city's wall-clock time as listed: "2026-11-23" or "2026-11-23T19:00"

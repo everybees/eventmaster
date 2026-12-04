@@ -56,7 +56,8 @@ class Classify(unittest.TestCase):
     def test_asks_haiku_for_json_in_the_city_s_terms(self):
         api = FakeAPI(music_here)
         got, stats = C.classify([doc(1, "Rawayana At Kaseya Center", venue="Miami, FL")], LAGOS, client=api, log=lambda m: None)
-        self.assertEqual(got, {"evt_0000000000000001": {"category": "Music & Concerts", "where": "here", "reason": "a band"}})
+        self.assertEqual(got, {"evt_0000000000000001": {"category": "Music & Concerts", "where": "here", "price": "unknown",
+                                                        "amount": "", "currency": "", "ages": "unknown", "reason": "a band"}})
         call = api.calls[0]
         self.assertEqual(call["model"], "claude-haiku-5-5")
         self.assertEqual(call["output_config"]["effort"], "low")
@@ -156,6 +157,73 @@ class Apply(unittest.TestCase):
         stats = C.apply([d], {}, LAGOS, NOW, log=lambda m: None)
         self.assertEqual((d["category"], d.get("ai"), d.get("status")), ("Other", None, None))
         self.assertIn("off", C.report_line(stats))
+
+
+class PriceAndAges(unittest.TestCase):
+    """What a listing says about paying and who it's for: filled in when the source said nothing about the price."""
+
+    def ans(self, **kw):
+        return {"id": "evt_0000000000000001", "category": "Music & Concerts", "where": "here", "price": "unknown",
+                "amount": "", "currency": "", "ages": "unknown", "reason": "", **kw}
+
+    def test_an_amount_is_kept_only_when_the_listing_says_it(self):
+        d = doc(1, "Jazz night", description="Tickets $15 in advance, $20 at the door.")
+        self.assertEqual(C.answer(self.ans(price="paid", amount="15 - 20", currency="cad"), d)["amount"], "15–20")
+        self.assertEqual(C.answer(self.ans(price="paid", amount="15 - 20", currency="cad"), d)["currency"], "CAD")
+        guessed = C.answer(self.ans(price="paid", amount="35", currency="CAD"), d)
+        self.assertEqual((guessed["price"], guessed["amount"], guessed["currency"]), ("paid", "", ""), "35 isn't in the text")
+        self.assertEqual(C.answer(self.ans(price="paid", amount="about $15"), d)["amount"], "", "numbers only")
+        self.assertEqual(C.answer(self.ans(price="free", amount="15"), d)["amount"], "", "free has no amount")
+        naira = doc(2, "Concert", description="Regular: ₦10,000. VIP: ₦50,000")
+        self.assertEqual(C.answer(self.ans(price="paid", amount="10000–50000", currency="NGN"), naira)["amount"], "10000–50000")
+        self.assertEqual(C.answer(self.ans(price="maybe", ages="teens"), d)["price"], "unknown")
+        kiosk = doc(3, "Jewelry pop-up", description="Handmade jewellery at the market kiosk.")
+        self.assertEqual(C.answer(self.ans(price="free"), kiosk)["price"], "unknown", "free only when the listing says so")
+        self.assertEqual(C.answer(self.ans(price="free"), doc(4, "Beading circle", description="This event is FREE for anyone."))["price"], "free")
+
+    def test_a_price_from_the_listing_s_text_fills_in_an_unknown_one(self):
+        d = doc(1, "Jazz night", cost="Unknown", price={"text": "", "free": None, "currency": None})
+        C.use(d, C.answer(self.ans(price="paid", amount="15–20"), {**d, "description": "$15 to $20"}), "CAD")
+        self.assertEqual((d["cost"], d["price"], d["priceBy"]), ("Paid", {"text": "15–20", "free": False, "currency": "CAD"}, "ai"))
+        free = doc(2, "Carols", cost="Unknown", price={"text": "", "free": None, "currency": None})
+        C.use(free, self.ans(price="free"), "CAD")  # use() takes an answer as stored: answer() already checked it
+        self.assertEqual((free["cost"], free["price"]["free"], free["price"]["text"]), ("Free", True, ""))
+        unsure = doc(3, "Show", cost="Unknown", price={"text": "", "free": None, "currency": None})
+        C.use(unsure, self.ans(), "CAD")
+        self.assertEqual(unsure["cost"], "Unknown")
+        self.assertNotIn("priceBy", unsure)
+
+    def test_the_source_s_own_price_stands(self):
+        d = doc(1, "Gala", cost="Paid", price={"text": "120", "free": False, "currency": "CAD"})
+        C.use(d, self.ans(price="free"), "CAD")
+        self.assertEqual((d["cost"], d["price"]["text"]), ("Paid", "120"))
+        self.assertNotIn("priceBy", d)
+
+    def test_a_later_answer_that_doesn_t_say_takes_the_earlier_price_away(self):
+        d = doc(1, "Show", cost="Paid", priceBy="ai", price={"text": "20", "free": False, "currency": "CAD"})
+        C.use(d, self.ans(), "CAD")
+        self.assertEqual((d["cost"], d["price"]["text"]), ("Unknown", ""))
+        self.assertNotIn("priceBy", d)
+
+    def test_adults_only_and_family_become_tags(self):
+        d = doc(1, "Burlesque night", tags=["holiday", "adults"])
+        C.use(d, self.ans(ages="adults"))
+        self.assertEqual(d["tags"], ["holiday", "adults"])
+        C.use(d, self.ans(ages="all"))
+        self.assertEqual(d["tags"], ["holiday"], "a new answer takes an old tag away")
+        C.use(d, self.ans(ages="family"))
+        self.assertEqual(d["tags"], ["holiday", "family"])
+
+    def test_claude_sees_the_source_s_price_and_labels_and_a_change_to_them_asks_again(self):
+        d = doc(1, "WSO Messiah", price={"text": "45–89", "free": False, "currency": "CAD"}, sourceLabels=["music event"])
+        self.assertEqual((C.listing(d)["price"], C.listing(d)["labels"]), ("45–89 CAD", ["music event"]))
+        before = C.fingerprint(d)
+        self.assertNotEqual(C.fingerprint({**d, "sourceLabels": ["theater event"]}), before)
+        mine = {**d, "priceBy": "ai"}
+        self.assertNotIn("price", C.listing(mine), "Claude's own earlier price isn't sent back as the source's")
+        self.assertIn("price", C.schema()["properties"]["events"]["items"]["required"])
+        self.assertIn("ages", C.schema()["properties"]["events"]["items"]["required"])
+        self.assertIn("3. price", C.SYSTEM)
 
 
 @unittest.skipUnless(os.environ.get("MONGODB_TEST_URI"), "needs MONGODB_TEST_URI")

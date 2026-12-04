@@ -46,6 +46,9 @@ CITY = CITY_NAME = ""
 CITY_COUNTRY, CITY_COUNTRY_NAME, CITY_TOWNS = "", "", []  # "CA", "Canada", other names its events go by (Beyond 30)
 LOCAL_TZ = timezone.utc
 JSONLD_SOURCES, SOURCE_VENUES, CINEMACLOCK_THEATRES, TICKETMASTER_PLACE, CITY_VENUE_RULES = {}, {}, [], {}, []
+# Sources with a page per event: {name: {"index": a sitemap or a listing page, "links": the event pages' address
+# pattern, "max": how many to read}}. Each event page's schema.org data is read (linked_events()).
+LINKED_SOURCES = {}
 SILVERBIRD_CINEMAS = []  # [{"slug", "name", "address"}]: the city's Silverbird cinemas (Nigeria)
 FILMHOUSE_CINEMAS = []   # the city's Filmhouse cinemas, as Filmhouse names them ("Circle Mall", "Landmark")
 # "Otium - 11/22/26 @ 3:00 pm": the Cinematheque puts each showtime in the title
@@ -124,6 +127,35 @@ def image_url(v):
         v = v.get("url") or v.get("contentUrl")
     return v if isinstance(v, str) and v.startswith("http") else ""
 
+# A date written as midnight to 23:59:59 UTC (Travel Manitoba): the day itself. Read as UTC, it would turn
+# into 6 PM the evening before in Winnipeg.
+UTC_DAY_RE = re.compile(r"(\d{4}-\d{2}-\d{2})T(?:00:00|23:59)(?::\d{2}(?:\.\d+)?)?(?:Z|\+00:00)")
+
+
+def ld_date(v):
+    s = str(first(v) or "").strip()
+    m = UTC_DAY_RE.fullmatch(s)
+    return m.group(1) if m else s
+
+
+def ld_labels(ev):
+    """What the source itself calls the event: a specific schema.org type ("MusicEvent" -> "music event"), its
+    keywords, genre or event type. Hints for the classifier, which decides."""
+    out = []
+    types = ev.get("@type")
+    for t in types if isinstance(types, list) else [types]:
+        if isinstance(t, str) and t.endswith("Event") and t != "Event":
+            out.append(re.sub(r"(?<!^)([A-Z])", r" \1", t).lower())
+    for key in ("keywords", "genre", "eventType", "about"):
+        v = ev.get(key)
+        vals = v if isinstance(v, list) else re.split(r"\s*,\s*", v) if isinstance(v, str) else [v]
+        for x in vals:
+            name = x.get("name") if isinstance(x, dict) else x
+            if isinstance(name, str) and 1 < len(name.strip()) <= 40:
+                out.append(clean(name))
+    return list(dict.fromkeys(out))[:6]
+
+
 def norm_ld(ev, source):
     loc = first(ev.get("location")) or {}
     venue, addr = "", ""
@@ -150,8 +182,8 @@ def norm_ld(ev, source):
         price = "Paid (price not listed)"
     return {
         "title": SHOWTIME_SUFFIX_RE.sub("", clean(ev.get("name"))),
-        "start": ev.get("startDate", ""),
-        "end": ev.get("endDate", ""),
+        "start": ld_date(ev.get("startDate", "")),
+        "end": ld_date(ev.get("endDate", "")),
         "venue": clean(venue),
         "address": clean(addr),
         "price": price,
@@ -160,6 +192,7 @@ def norm_ld(ev, source):
         "source": source,
         "description": clean(ev.get("description")),
         "image": image_url(ev.get("image")),
+        "labels": ld_labels(ev),
     }
 
 def scrape_jsonld(url, source):
@@ -169,7 +202,7 @@ def scrape_jsonld(url, source):
         return out  # AllEvents has no page for this city and redirected elsewhere
     for block in LDJSON_RE.findall(page):
         try:
-            data = json.loads(block.strip())
+            data = json.loads(block.strip(), strict=False)  # some sites leave raw line breaks inside the text
         except json.JSONDecodeError:
             continue
         out += [norm_ld(e, source) for e in iter_ld_events(data)]
@@ -198,7 +231,10 @@ def ticketmaster(start, end, keyword=None):
         d = e.get("dates", {}).get("start", {})
         v = (e.get("_embedded", {}).get("venues") or [{}])[0]
         pr = (e.get("priceRanges") or [{}])[0]
-        segment = ((e.get("classifications") or [{}])[0].get("segment") or {}).get("name", "")
+        kind = (e.get("classifications") or [{}])[0]
+        segment = (kind.get("segment") or {}).get("name", "")
+        labels = [n for n in ((kind.get(k) or {}).get("name", "") for k in ("segment", "genre", "subGenre"))
+                  if n and n != "Undefined"]
         # widest 16:9 image, else the widest of any shape
         imgs = sorted(e.get("images") or [], key=lambda i: (i.get("ratio") == "16_9", i.get("width") or 0))
         out.append({
@@ -214,6 +250,7 @@ def ticketmaster(start, end, keyword=None):
             "description": "",
             "image": imgs[-1].get("url", "") if imgs else "",
             "category_hint": TM_SEGMENTS.get(segment),
+            "labels": list(dict.fromkeys(labels)),
         })
     return out
 
@@ -644,7 +681,7 @@ def ld_events(page):
     out = []
     for block in LDJSON_RE.findall(page):
         try:
-            out += list(iter_ld_events(json.loads(block.strip())))
+            out += list(iter_ld_events(json.loads(block.strip(), strict=False)))
         except json.JSONDecodeError:
             continue
     return out
@@ -892,19 +929,39 @@ def wanted(e, a, now, end):
     labels = " ".join([e["category"], *e["tags"]]).lower()
     return not a.category or any(c.lower() in labels for c in a.category)
 
+def fill_in(kept, other):
+    """The same event from a second source: the first listing stays, and takes what only the second has (a price,
+    a description, a picture, the source's labels). A listing that says "Free" or gives an amount wins over one
+    that says nothing."""
+    if cost_type(kept) == "Unknown" and cost_type(other) != "Unknown":
+        kept["price"], kept["currency"] = other.get("price", ""), other.get("currency", "")
+    for f in ("description", "image"):
+        if not kept.get(f) and other.get(f):
+            kept[f] = other[f]
+    if other.get("labels"):
+        kept["labels"] = list(dict.fromkeys([*kept.get("labels", []), *other["labels"]]))[:8]
+
+
 def select_events(events, a, now, end):
     """Filter, dedupe and sort. An exhibition re-listed week after week collapses to one row
     spanning all its runs."""
-    seen, final = {}, []
+    seen, loose, final = {}, {}, []
     for e in events:
         if not wanted(e, a, now, end):
             continue
         ongoing = "ongoing" in e["tags"]
         k = ("ongoing", dedupe_key(e)[0]) if ongoing else dedupe_key(e)
+        # the same event from two sources, one with the year in its title ("2026 Cannes Lions…"): the first stays
+        lk = (ongoing, re.sub(r"(19|20)\d\d", "", k[1] if ongoing else k[0]), "" if ongoing else k[1])
+        if k not in seen and lk in loose and loose[lk]["source"] != e["source"]:
+            fill_in(loose[lk], e)
+            continue
         if k not in seen:
-            seen[k] = e
+            seen[k] = loose[lk] = e
             final.append(e)
-        elif ongoing:
+            continue
+        fill_in(seen[k], e)
+        if ongoing:
             kept = seen[k]
             kept["_dt"], kept["_end"] = min(kept["_dt"], e["_dt"]), max(kept["_end"], e["_end"])
         elif e["_dt"] and seen[k]["_dt"] and e["_dt"] != seen[k]["_dt"]:
@@ -940,6 +997,44 @@ def scrape_sources(sources, max_pages, delay):
     return events, report
 
 
+# Event pages read in the last day are reused rather than fetched again: load_to_mongo.py fills PAGES with the ones it
+# stored ({page URL: (its events, when fetched)}), and saves those in FETCHED_PAGES after the run.
+PAGES, FETCHED_PAGES = {}, {}
+PAGE_STATS = collections.Counter()  # "reused" / "fetched"
+LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
+HREF_RE = re.compile(r'href=["\']([^"\'#]+)["\']')
+
+
+def event_links(index_url, pattern):
+    """The event pages a sitemap or a listing page links to, in order, once each."""
+    page = fetch(index_url)
+    found = LOC_RE.findall(page) if re.search(r"<(urlset|sitemapindex)\b", page[:2000]) else \
+        [urllib.parse.urljoin(index_url, h) for h in HREF_RE.findall(page)]
+    rx = re.compile(pattern)
+    return list(dict.fromkeys(u.split("#")[0] for u in found if rx.search(u)))
+
+
+def linked_events(name, cfg, delay):
+    """Every event on the pages a linked source points to (LINKED_SOURCES), reusing pages read in the last day."""
+    out = []
+    for url in event_links(cfg["index"], cfg["links"])[:cfg.get("max", 150)]:
+        if url in PAGES:
+            PAGE_STATS["reused"] += 1
+            out += [dict(e, source=name) for e in PAGES[url][0]]
+            continue
+        PAGE_STATS["fetched"] += 1
+        try:
+            batch = scrape_jsonld(url, name)
+        except Exception as ex:
+            print(f"  ! {name}: {url} -> {ex}", file=sys.stderr)  # one page; the others still count
+            continue
+        finally:
+            time.sleep(delay)
+        PAGES[url] = FETCHED_PAGES[url] = (batch, datetime.now(timezone.utc))
+        out += batch
+    return out
+
+
 def build_parser():
     ap = argparse.ArgumentParser(description="Aggregate a city's events.")
     ap.add_argument("--city", choices=sorted(CITIES), default=DEFAULT_CITY, help=f"default {DEFAULT_CITY}")
@@ -964,6 +1059,13 @@ def crawl(a, now, end):
         sources[urllib.parse.urlparse(u).netloc] = [u]
 
     events, report = scrape_sources(sources, a.pages, a.delay)
+    for name, cfg in LINKED_SOURCES.items():
+        try:
+            got = linked_events(name, cfg, a.delay)
+            events += got
+            report.append(f"  {name}: {len(got)} found")
+        except Exception as ex:  # the index itself failed
+            report.append(f"  ! {name}: {cfg['index']} -> {ex}")
 
     # sources that aren't schema.org pages; a source with an env var needs a free key
     for label, env, fetch_api in (("Ticketmaster", "TICKETMASTER_API_KEY", lambda: ticketmaster(now, end, a.search)),
@@ -1000,7 +1102,7 @@ def crawl(a, now, end):
 
 def use_city(slug):
     """Point every city setting above at one city in shared/cities.json. A process crawls one city."""
-    global CITY, CITY_NAME, LOCAL_TZ, JSONLD_SOURCES, SOURCE_VENUES, CINEMACLOCK_THEATRES, TICKETMASTER_PLACE
+    global CITY, CITY_NAME, LOCAL_TZ, JSONLD_SOURCES, SOURCE_VENUES, CINEMACLOCK_THEATRES, TICKETMASTER_PLACE, LINKED_SOURCES
     global CITY_VENUE_RULES, SILVERBIRD_CINEMAS, FILMHOUSE_CINEMAS, CITY_COUNTRY, CITY_COUNTRY_NAME, CITY_TOWNS
     c = CITIES[slug]
     k = c["crawl"]
@@ -1028,6 +1130,7 @@ def use_city(slug):
             **JSONLD_SOURCES,
         }
     SOURCE_VENUES = {name: tuple(v) for name, v in k.get("sourceVenues", {}).items()}
+    LINKED_SOURCES = dict(k.get("linkedSources", {}))
     CINEMACLOCK_THEATRES = list(k.get("cinemaclock", []))
     SILVERBIRD_CINEMAS = list(k.get("silverbird", []))
     FILMHOUSE_CINEMAS = list(k.get("filmhouse", []))

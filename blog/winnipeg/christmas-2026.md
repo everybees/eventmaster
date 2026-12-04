@@ -7,7 +7,7 @@ kind: guide
 topic: festive
 author: Meerkot
 cover: /blog/images/winnipeg-christmas-2026.png
-draft: true
+draft: false
 ---
 
 December in Winnipeg means short days and long, cold nights, and a calendar that fills up fast. There’s a lighted parade on West Broadway, the Royal Winnipeg Ballet’s Nutcracker, a three-day holiday market at The Forks, and more Santa breakfasts than one family can eat.

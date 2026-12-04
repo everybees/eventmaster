@@ -7,7 +7,7 @@ kind: guide
 topic: dunesday
 author: Meerkot
 cover: /blog/images/calgary-dunesday.png
-draft: true
+draft: false
 ---
 
 On Friday, December 18, two of the year’s biggest films open on the same day: Denis Villeneuve’s Dune: Part Three and Marvel’s Avengers: Doomsday. The internet has called it Dunesday ever since the dates were set, and Calgary has 13 cinemas to fight over. Here’s how to see both, and what else is on that weekend if your group can’t agree.

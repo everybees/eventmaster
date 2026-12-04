@@ -174,6 +174,7 @@ export function Saved(p: Props) {
         <div className="privacy-links">
           <button type="button" className="text-btn plain" onClick={p.onPrivacy}>Privacy notice</button>
           <a className="text-btn plain" href="/about">About Meerkot</a>
+          <a className="text-btn plain" href="/blog">Blog</a>
           <button type="button" className="text-btn plain" onClick={p.onDownloadData}>Download my data</button>
           <button type="button" className="text-btn" onClick={p.onDeleteData}>Delete my data</button>
         </div>
