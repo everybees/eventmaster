@@ -25,6 +25,7 @@ const WORDS_PER_MINUTE = 220;
 export const TOPICS: Record<string, { label: string; blurb: string }> = {
   festive: { label: "The festive season", blurb: "Markets, shows, parties and Santa, from now to New Year’s Day." },
   dunesday: { label: "Dunesday", blurb: "Dune: Part Three and Avengers: Doomsday open on the same day, December 18. Where to see them." },
+  newyear: { label: "New Year’s Eve", blurb: "Countdown parties, live music and crossover services on December 31, and the nights around it." },
 };
 /** "[Write a line about it]": a gap left for a person, which a published article mustn't have (a link isn't one). */
 const PLACEHOLDER = /\[[^\]\n]{3,}\](?!\()/;

@@ -1,5 +1,5 @@
 // What the blog's drafts say, from a city's events: the weekend roundup, and the series guides (TOPICS in
-// scripts/blog.mts): the festive season, and Dunesday. README → Blog → How we write: a friend who's done the
+// scripts/blog.mts): the festive season, Dunesday, and New Year's Eve. README → Blog → How we write: a friend who's done the
 // scrolling for you, picks sorted by interest, facts only from the listings, and the sign-off. Plain functions of the feed's events: no database,
 // no browser (tests/blog-topics.test.mts). scripts/blog-draft.mts reads the events and writes the files.
 // A draft has the facts from the listings, and [gaps like this] where a person writes; under each pick, a note
@@ -8,7 +8,7 @@ import { categoryOf } from "../shared/categories.ts";
 import type { ApiEvent } from "../shared/types.ts";
 import type { CityInfo } from "../netlify/lib/cities.mts";
 import { dayText } from "../netlify/lib/event-text.mts";
-import { addDays, firstDayFrom, onBetween, pickPlace, pickWhen, score, titleKey } from "./post-picks.mts";
+import { addDays, firstDayFrom, onBetween, pickPlace, pickWhen, score, titleKey, weekendPicks } from "./post-picks.mts";
 
 type City = Pick<CityInfo, "slug" | "name" | "country">;
 
@@ -64,8 +64,10 @@ export function clean(title: string, city?: string): string {
   }
   return t;
 }
+/** Where a person writes about a pick. */
+const OWN_WORDS = "[A line or two about it, in your own words.]";
 const pick = (e: ApiEvent, i: number, from: string, country: string, city?: string) =>
-  [`### ${i}. ${clean(e.title, city)}`, eventBlock(e, from, country), listingNote(e), "[A line or two about it, in your own words.]"].filter(Boolean).join("\n\n");
+  [`### ${i}. ${clean(e.title, city)}`, eventBlock(e, from, country), listingNote(e), OWN_WORDS].filter(Boolean).join("\n\n");
 
 const CHECK_LISTING = "Many listings don’t give a start time until close to the day, so check the listing before you go.";
 /** How every article ends: the house sign-off. */
@@ -197,7 +199,7 @@ ${questions.join("\n\n")}
 // ---------- the festive season ----------
 
 const FESTIVE = /christmas|xmas|holiday|santa|jingle|posada|christkindl|ornament|hanukk?ah|chanukah|kwanzaa|new year|\bnye\b|nutcracker|navidad|carol|festive|yule|grinch|boxing day|countdown|detty december|winter (market|festival|lights|wonderland)|sleigh|\belf\b|elves|mistletoe|gingerbread|reindeer/i;
-const NEW_YEAR = /new year|\bnye\b|countdown|hogmanay/i;
+const NEW_YEAR = /new ?year|\bnye\b|countdown|hogmanay/i;
 /** Staff parties, AGMs and reunions: festive, listed, but not for the public. */
 const PRIVATE = /\b(staff|employees?|office|corporate|members only|annual general meeting|agm|alumni|reunion)\b|\b(group|company|team) (christmas|holiday) (party|lunch|dinner)\b|^\d{4}\s+[^|]*\b(holiday|christmas)\s+(party|lunch|social|mixer)\s*$/i;
 const AT_HOME = /^(my|our) (house|home|place)\.?$/i;
@@ -209,9 +211,14 @@ const DETTY = /festival|carnival|\bball\b|concert|party|rave/i;
 
 export const isDetty = (city: Pick<CityInfo, "country">) => city.country === "NG";
 
+/** Selling something, not an outing: a season ticket's deposit is "on" the day it's due. */
+const SELLING = /\bseason tickets?\b|\bticket deposit\b|\bmemberships?\b|\bgift cards?\b/i;
+/** Open to the public: not a staff party, a conference, someone's house or a sale. */
+const isOpen = (e: ApiEvent) => !PRIVATE.test(e.title) && !WORK.test(e.title) && !SELLING.test(e.title) && !AT_HOME.test(e.venue.name.trim());
+
 /** Whether it's a festive-season event the public can go to. */
 export function isFestive(e: ApiEvent, city: Pick<CityInfo, "country">): boolean {
-  if (PRIVATE.test(e.title) || WORK.test(e.title) || AT_HOME.test(e.venue.name.trim())) return false;
+  if (!isOpen(e)) return false;
   if (e.tags.includes("holiday") || FESTIVE.test(e.title)) return true;
   return isDetty(city) && (DECEMBER_OUT.includes(categoryOf(e.category)) || DETTY.test(e.title));
 }
@@ -448,4 +455,200 @@ ${shown.length ? `At ${city.name}’s cinemas, among them ${list(shown.slice(0, 
 
 Save both films in [Meerkot](${swipe}): swipe right on each and it waits in Saved, with its showtimes at every cinema and a link for tickets.
 `;
+}
+
+// ---------- New Year's Eve ----------
+
+/** The guide's address, the same every year: what it earns in search carries over, and each December's refresh
+ *  (the title says the year) builds on it. */
+export const NEW_YEAR_SLUG = "new-years-eve";
+/** A service seeing the year out: Nigeria's crossover night, a watch night anywhere. */
+const CROSSOVER = /cross ?over|watch ?night|new year'?s eve service|\bvigil\b/i;
+const CHURCH = /service|church|praise|worship|thanksgiving/i;
+/** The kids' countdown, at midday. */
+const NOON = /noon ?year/i;
+
+/** Last year's listing still up: "31st December 2025 …" on 2026's New Year's Eve. */
+const stale = (e: ApiEvent, year: number) => {
+  const years = (e.title.match(/\b20\d\d\b/g) ?? []).map(Number);
+  return years.length > 0 && Math.max(...years) < year;
+};
+
+/** Whether it's somewhere to be on New Year's Eve: public, on December 31, and a night out, a show, a game, a
+ *  service; not a film in cinemas, or an exhibition that happens to be open that day, unless it's billed for the night. */
+export function onNewYearsEve(e: ApiEvent, year: number): boolean {
+  const eve = `${year}-12-31`;
+  if (e.showtimes.length || !onBetween(e, eve, eve) || !isOpen(e) || stale(e, year)) return false;
+  if (NEW_YEAR.test(e.title) || CROSSOVER.test(e.title) || NOON.test(e.title)) return true;
+  if (e.tags.includes("ongoing")) return false;
+  return categoryOf(e.category) !== "Community" || e.tags.includes("holiday");
+}
+
+interface NightRule { heading: string; noun: string; max: number; test: (e: ApiEvent) => boolean }
+const NIGHT: Record<string, NightRule> = {
+  parties: { heading: "Countdown parties", noun: "countdown parties", max: 6, test: (e) => of("Nightlife")(e) || (NEW_YEAR.test(e.title) && !of("Music", "Stage", "Community")(e)) },
+  music: { heading: "Live music", noun: "live music", max: 3, test: of("Music") },
+  stage: { heading: "Shows and comedy", noun: "shows", max: 2, test: of("Stage") },
+  dinners: { heading: "Dinners and galas", noun: "dinners", max: 2, test: (e) => of("Food & Drink")(e) || /\bgala\b|\bdinner\b/i.test(e.title) },
+  services: { heading: "Crossover services", noun: "crossover services", max: 3, test: (e) => CROSSOVER.test(e.title) || (of("Community")(e) && CHURCH.test(e.title)) },
+  kids: { heading: "With the kids", noun: "things for the kids", max: 2, test: (e) => e.tags.includes("family") || NOON.test(e.title) },
+  games: { heading: "Games and the great outdoors", noun: "a game", max: 2, test: of("Active") },
+  more: { heading: "Something different", noun: "more", max: 2, test: () => true },
+};
+/** The article's order, and the order an event is placed in: a family party is for the kids, a crossover night at a
+ *  church is a service, a gala dinner is dinner, before any of them is a party. */
+const NIGHT_ORDER = ["parties", "music", "stage", "dinners", "services", "kids", "games", "more"].map((k) => NIGHT[k]);
+const NIGHT_ASSIGN = ["kids", "services", "dinners", "parties", "music", "stage", "games", "more"].map((k) => NIGHT[k]);
+
+export interface NewYearPicks {
+  year: number;
+  sections: (Section & { noun: string })[]; // in the article's order
+  total: number;       // everything on New Year's Eve, as onNewYearsEve counts it
+  free: ApiEvent[];    // the ones whose listing says they're free
+  around: ApiEvent[];  // the best of the days either side: December 29 to January 3
+}
+
+/** New Year's Eve's picks: the best few of each kind, each kind in the order they happen, and the rest of the week
+ *  around it. `skip`: IDs left out by hand. */
+export function newYearPicks(events: ApiEvent[], year: number, skip: Set<string> = new Set()): NewYearPicks {
+  const eve = `${year}-12-31`;
+  const night = events.filter((e) => onNewYearsEve(e, year));
+  const ranked = night.filter((e) => !skip.has(e.id)).map((e) => ({ e, s: score(e, eve) })).filter((r) => r.s >= 0)
+    .sort((a, b) => b.s - a.s || a.e.id.localeCompare(b.e.id));
+  const chosen = new Map<NightRule, ApiEvent[]>(NIGHT_ORDER.map((r) => [r, []]));
+  const seen = new Set<string>();
+  for (const { e } of ranked) {
+    const rule = NIGHT_ASSIGN.find((r) => r.test(e))!;
+    if (seen.has(titleKey(e)) || chosen.get(rule)!.length >= rule.max) continue;
+    chosen.get(rule)!.push(e);
+    seen.add(titleKey(e));
+  }
+  const when = (e: ApiEvent) => `${e.times[0] ?? e.startLocal.slice(11)}|${e.id}`; // by the clock: it's all one night
+  const sections = NIGHT_ORDER.map((r) => ({ heading: r.heading, noun: r.noun, picks: chosen.get(r)!.sort((a, b) => when(a).localeCompare(when(b))) }))
+    .filter((x) => x.picks.length);
+  const others = events.filter((e) => !night.includes(e) && !e.showtimes.length && !e.tags.includes("ongoing") && isOpen(e) && !stale(e, year)
+    && !onBetween(e, eve, eve));
+  const around = weekendPicks(others, addDays(eve, -2), addDays(eve, 3), 4, skip);
+  const free = night.filter((e) => priceText(e) === "Free");
+  return { year, sections, total: night.length, free: [...new Map(free.map((e) => [titleKey(e), e])).values()], around };
+}
+
+/** A draft New Year's Eve guide for a city: picks by kind, the app's panel, the days around it, and questions. */
+export function newYearDraft(city: City, p: NewYearPicks, today: string, cover: string): string {
+  const eve = `${p.year}-12-31`;
+  const us = city.country === "CA" || city.country === "US";
+  const dec31 = us ? "December 31" : "31 December";
+  const swipe = swipeLink(city);
+  const named = (e: ApiEvent) => clean(e.title, city.name);
+  let n = 0;
+  const panel = `\`\`\`app\ntitle: ${p.total >= 8 ? `All ${p.total} New Year’s Eve events` : "Every New Year’s Eve event"}, one swipe at a time\ntext: Meerkot has them all as cards, and more arrive as they’re listed. Swipe right on the ones you like and they wait in Saved, with tickets and a calendar button.\n\`\`\``;
+  const parts = p.sections.map((s, i) => {
+    const picks = s.picks.map((e) => pick(e, ++n, eve, city.country, city.name)).join("\n\n");
+    return `## ${s.heading}\n\n${picks}${i === Math.min(1, p.sections.length - 1) ? `\n\n${panel}` : ""}`;
+  });
+  const nouns = p.sections.slice(0, 3).map((s) => s.noun);
+  const dek = `${list(nouns)}: what’s on in ${city.name} on ${dec31}, and the nights around it.`;
+  const description = `New Year’s Eve ${p.year} in ${city.name}: ${list(nouns)} on ${dec31}, with prices and tickets.`;
+  const before = p.around.length ? `## Before and after
+
+New Year’s Eve isn’t the only night out this week. Here’s what else is on in ${city.name} from ${dayText(addDays(eve, -2), city.country)} to ${dayText(addDays(eve, 3), city.country)}.
+
+${p.around.map((e) => pick(e, ++n, addDays(eve, -2), city.country, city.name)).join("\n\n")}
+
+` : "";
+  const picks = p.sections.flatMap((s) => s.picks);
+  const priced = picks.filter((e) => priceText(e) && priceText(e) !== "Free");
+  const services = p.sections.find((s) => s.heading === NIGHT.services.heading);
+  const kids = p.sections.find((s) => s.heading === NIGHT.kids.heading);
+  const questions = [
+    `### What’s on in ${city.name} on New Year’s Eve ${p.year}?
+
+We found ${p.total} events in ${city.name} on ${dec31}, among them ${list(picks.slice(0, 3).map(named))}. They’re all in [Meerkot](${swipe}), and more are added as they’re listed.`,
+    priced.length ? `### How much are New Year’s Eve tickets in ${city.name}?
+
+Where the listing gives a price:
+
+${priced.slice(0, 6).map((e) => `- ${named(e)}: ${priceText(e)!.replace(/^From/, "from")}`).join("\n")}
+
+Prices can change as the night gets closer, so check the listing before you buy.` : "",
+    p.free.length ? `### Is there anything free on New Year’s Eve in ${city.name}?
+
+Yes. By their listings, ${list(p.free.slice(0, 4).map(named))} ${p.free.length === 1 ? "is" : "are"} free.` : "",
+    services ? `### Where can I go for a crossover service in ${city.name}?
+
+${list(services.picks.map((e) => `${named(e)} at ${pickPlace(e)}`))}. Many churches hold one without listing it, so ask at yours.` : "",
+    kids ? `### What’s on for kids on New Year’s Eve in ${city.name}?
+
+${list(kids.picks.map((e) => `${named(e)} at ${pickPlace(e)}`))}.` : "",
+    KEEP_TRACK(city),
+  ].filter(Boolean);
+  return `---
+title: New Year’s Eve in ${city.name} ${p.year}: where to ring in ${p.year + 1}
+dek: ${dek[0].toUpperCase()}${dek.slice(1)}
+description: ${description}
+date: ${today}
+kind: guide
+topic: newyear
+author: Meerkot
+cover: ${cover}
+draft: true
+---
+
+[A short opening in your own words: what New Year’s Eve in ${city.name} is like.]
+
+To save you the scrolling, we went through everything on in ${city.name} on New Year’s Eve and picked the ones we’d go to, sorted by what you’re into. More get listed every week until the big night, and they all land in [Meerkot’s ${city.name} stack](${swipe}).
+
+${parts.join("\n\n")}
+
+${before}## Good to know
+
+${CHECK_LISTING} Prices are only shown where the listing gives one.
+
+${SIGN_OFF.replace("this weekend", "this New Year’s Eve")}
+
+## Questions people ask
+
+${questions.join("\n\n")}
+`;
+}
+
+// ---------- making a guide again ----------
+
+const FRONT = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/;
+/** A gap left for a person (as scripts/blog.mts finds them): "[Write a line]", not a link's text. */
+const PLACEHOLDER_TEXT = /\[[^\]\n]{3,}\](?!\()/;
+
+/** A guide drafted again from the latest listings (`blog:draft --refresh`), keeping what a person wrote: the
+ *  article's settings (title, date, draft or not), its opening, each pick that's still in it's heading and lines, and
+ *  the questions a person added.
+ *  `updated` says when. A pick that's new gets a gap to write; one that's gone takes its lines with it. */
+export function carryOver(old: string, fresh: string, today: string): string {
+  const was = FRONT.exec(old);
+  const now = FRONT.exec(fresh);
+  if (!was || !now) return fresh;
+  const kept = new Map<string, { heading?: string; lines?: string }>();
+  for (const part of was[2].split(/^(?=#{2,3} )/m)) {
+    const id = /^id: (evt_\w+)$/m.exec(part)?.[1];
+    if (!id) continue;
+    const written = part.split(/^```/m)[2]?.replace(/<!--[\s\S]*?-->/g, "").trim();
+    kept.set(id, { heading: /^### \d+\. (.+)$/m.exec(part)?.[1], lines: written && !PLACEHOLDER_TEXT.test(written) ? written : undefined });
+  }
+  let body = now[2].split(/^(?=#{2,3} )/m).map((part) => {
+    const was = kept.get(/^id: (evt_\w+)$/m.exec(part)?.[1] ?? "");
+    if (!was) return part;
+    const headed = was.heading ? part.replace(/^(### \d+\. ).+$/m, (_, n: string) => n + was.heading) : part;
+    return was.lines ? headed.replace(OWN_WORDS, was.lines) : headed;
+  }).join("");
+  // questions a person added (the drafted ones are drafted again, with today's numbers): before the last one
+  const asked = (text: string) => new Map(text.split(/^## Questions people ask$/m)[1]?.split(/^(?=### )/m).filter((q) => q.startsWith("### "))
+    .map((q) => [q.split("\n")[0], q] as const) ?? []);
+  const drafted = asked(body);
+  const added = [...asked(was[2])].filter(([q]) => !drafted.has(q)).map(([, text]) => text.trimEnd() + "\n\n").join("");
+  const last = [...drafted.values()].at(-1);
+  if (added && last) body = body.replace(last, added + last);
+  const opening = was[2].trim().split(/\n\n/)[0];
+  const gap = now[2].trim().split(/\n\n/)[0];
+  if (opening && !PLACEHOLDER_TEXT.test(opening) && /^\[.*\]$/.test(gap)) body = body.replace(gap, opening);
+  const head = /^updated:/m.test(was[1]) ? was[1].replace(/^updated:.*$/m, `updated: ${today}`) : was[1].replace(/^(draft:.*)$/m, `updated: ${today}\n$1`);
+  return `---\n${head}\n---\n${body}`;
 }

@@ -1,12 +1,12 @@
-// What the blog's drafts say (scripts/blog-topics.mts): the cards' facts, the festive guide's picks, and Dunesday.
+// What the blog's drafts say (scripts/blog-topics.mts): the cards' facts, the festive guide's picks, Dunesday, and New Year's Eve.
 // No database or browser: npm test
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { ApiEvent } from "../shared/types.ts";
 import type { CityInfo } from "../netlify/lib/cities.mts";
 import {
-  cinemasIn, clean, dunesdayDraft, dunesdayFilms, eventBlock, festiveDraft, festivePicks, festiveSlug, isFestive, priceText,
-  SIGN_OFF, weekendDraft, weekendSections,
+  carryOver, cinemasIn, clean, dunesdayDraft, dunesdayFilms, eventBlock, festiveDraft, festivePicks, festiveSlug, isFestive, newYearDraft,
+  newYearPicks, onNewYearsEve, priceText, SIGN_OFF, weekendDraft, weekendSections,
 } from "../scripts/blog-topics.mts";
 import { parsePost } from "../scripts/blog.mts";
 
@@ -188,5 +188,83 @@ describe("Dunesday", () => {
     assert.match(lagos, /It’s in Meerkot with every showtime/);
     assert.match(lagos, /## Make a weekend of it/);
     assert.doesNotMatch(lagos, /reminders/i, "films don't get reminders, so the article doesn't promise them");
+  });
+});
+
+describe("New Year’s Eve", () => {
+  const eve = (title: string, more: Partial<ApiEvent> = {}) => ev({ title, startLocal: "2026-12-31T21:00", times: ["21:00"], ...more });
+
+  test("somewhere to be on the night: not a sale, last year’s listing, an exhibition that’s open anyway, or a film", () => {
+    assert.ok(onNewYearsEve(eve("NEW YEAR'S EVE 2027: WINNIPEG COUNTDOWN", { category: "Nightlife" }), 2026));
+    assert.ok(onNewYearsEve(eve("Calgary Flames vs. Winnipeg Jets", { category: "Active" }), 2026), "a game that night");
+    assert.ok(onNewYearsEve(ev({ title: "#9JACruise Christmas / Newyear Boat Cruise 2026", category: "Nightlife", tags: ["holiday", "ongoing"],
+      startLocal: "2026-12-24", endLocal: "2027-01-02" }), 2026), "on for days, but billed for the night");
+    assert.ok(onNewYearsEve(eve("AGC Oreta Cross Over", { category: "Community" }), 2026));
+    assert.ok(!onNewYearsEve(eve("Winnipeg Ember FC Season Ticket Deposit", { category: "Active" }), 2026));
+    assert.ok(!onNewYearsEve(eve("31ST DECEMBER 2025, NEW YEAR'S EVE SERVICE", { category: "Community" }), 2026), "last year’s");
+    assert.ok(!onNewYearsEve(eve("WIFC Lighting & Camera Club", { category: "Community" }), 2026), "a club meeting isn’t a night out");
+    assert.ok(!onNewYearsEve(ev({ title: "Abraham Anghik Ruben", category: "Culture", tags: ["ongoing"], startLocal: "2026-12-09", endLocal: "2027-01-03" }), 2026));
+    assert.ok(!onNewYearsEve(eve("Holiday party at the office", { category: "Nightlife" }), 2026));
+    assert.ok(!onNewYearsEve(ev({ title: "Countdown", startLocal: "2026-12-30" }), 2026), "the night before");
+    assert.ok(!onNewYearsEve(film("Violent Night 2"), 2026));
+  });
+
+  test("parties, then music, services and games, each by the clock; the nights around it besides", () => {
+    const events = [
+      eve("NYE Warehouse Rave Crawl", { category: "Nightlife", times: ["22:00"] }),
+      eve("Biggest New Year's Eve Party", { category: "Nightlife", times: ["20:00"] }),
+      eve("New Year’s Eve - Irvin Miller Band", { category: "Music", price: { text: "29.40", free: false, currency: "CAD" }, cost: "Paid" }),
+      eve("Watch Night Service", { category: "Community" }),
+      eve("Noon Year’s Eve", { category: "Community", tags: ["family"], times: ["11:00"], price: { text: "", free: true, currency: null }, cost: "Free" }),
+      eve("Flames vs. Jets", { category: "Active" }),
+      ev({ title: "Trooper", category: "Music", startLocal: "2026-12-30T20:00" }),
+      ev({ title: "Jets vs. Flames", category: "Active", startLocal: "2027-01-02T18:00" }),
+    ];
+    const p = newYearPicks(events, 2026);
+    assert.deepEqual(p.sections.map((s) => [s.heading, s.picks.map((e) => e.title)]), [
+      ["Countdown parties", ["Biggest New Year's Eve Party", "NYE Warehouse Rave Crawl"]],
+      ["Live music", ["New Year’s Eve - Irvin Miller Band"]],
+      ["Crossover services", ["Watch Night Service"]],
+      ["With the kids", ["Noon Year’s Eve"]],
+      ["Games and the great outdoors", ["Flames vs. Jets"]],
+    ]);
+    assert.equal(p.total, 6);
+    assert.deepEqual(p.free.map((e) => e.title), ["Noon Year’s Eve"]);
+    assert.deepEqual(p.around.map((e) => e.title), ["Trooper", "Jets vs. Flames"]);
+
+    const text = newYearDraft(WPG, p, "2026-12-04", "/blog/images/winnipeg-new-years-eve.png");
+    const post = parsePost("blog/winnipeg/new-years-eve.md", "winnipeg", text);
+    assert.equal(post.title, "New Year’s Eve in Winnipeg 2026: where to ring in 2027");
+    assert.equal(post.topic, "newyear");
+    assert.ok(!post.problems.some((x) => !x.startsWith("a gap")), post.problems.join("; "));
+    assert.match(text, /## Live music[\s\S]*```app\ntitle: Every New Year’s Eve event, one swipe at a time[\s\S]*## Crossover services/, "the panel after the second kind");
+    assert.match(text, /## Before and after\n\nNew Year’s Eve isn’t the only night out this week\. Here’s what else is on in Winnipeg from Tue, Dec 29 to Sun, Jan 3\./);
+    assert.match(text, /### How much are New Year’s Eve tickets in Winnipeg\?\n\nWhere the listing gives a price:\n\n- New Year’s Eve - Irvin Miller Band: \$29\.40\n/);
+    assert.match(text, /### Where can I go for a crossover service in Winnipeg\?/);
+    assert.match(text, /this New Year’s Eve, we outsiiide!/);
+  });
+
+  test("drafted again, it keeps the opening, the settings and the lines under picks still in it", () => {
+    const a = eve("Biggest New Year's Eve Party", { category: "Nightlife" });
+    const b = eve("Countdown Crawl", { category: "Nightlife" });
+    const c = eve("Midnight Masquerade", { category: "Nightlife" });
+    const first = newYearDraft(WPG, newYearPicks([a, b], 2026), "2026-12-04", "/x.png")
+      .replace("### 1. Biggest New Year's Eve Party", "### 1. The museum’s party")
+      .replace("[A short opening in your own words: what New Year’s Eve in Winnipeg is like.]", "It’s cold. Go out anyway.")
+      .replace("draft: true", "draft: false")
+      .replace(/(id: evt_\w+[\s\S]*?```\n\n)\[A line or two about it, in your own words\.\]/, "$1The big one, at the museum.")
+      .replace("[A line or two about it, in your own words.]", "A crawl, with a countdown.")
+      .replace("### How do I keep track", "### What time do parties start?\n\nAt 9.\n\n### How do I keep track");
+    const again = carryOver(first, newYearDraft(WPG, newYearPicks([a, c], 2026), "2026-12-14", "/x.png"), "2026-12-14");
+    const post = parsePost("blog/winnipeg/new-years-eve.md", "winnipeg", again);
+    assert.equal(post.date, "2026-12-04", "first published then");
+    assert.equal(post.updated, "2026-12-14");
+    assert.equal(post.draft, false);
+    assert.match(again, /\n\nIt’s cold\. Go out anyway\.\n\n/);
+    assert.match(again, /### 1\. The museum’s party\n[\s\S]*The big one, at the museum\./, "its heading and lines, as written");
+    assert.doesNotMatch(again, /A crawl, with a countdown/, "gone with its pick");
+    assert.match(again, /### What time do parties start\?\n\nAt 9\.\n\n### How do I keep track/, "a question a person added, still before the last");
+    assert.equal(again.match(/### What’s on in Winnipeg on New Year’s Eve/g)?.length, 1, "the drafted ones once, drafted again");
+    assert.match(again, /### \d\. Midnight Masquerade[\s\S]*?\[A line or two about it, in your own words\.\]/, "a new pick to write about");
   });
 });

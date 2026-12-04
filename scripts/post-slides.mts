@@ -293,7 +293,7 @@ export function ogImage(): Slide {
 /** A blog article's link-preview picture: "This weekend in Winnipeg", its dates, the meerkat (scripts/blog-draft.mts). */
 /** A blog article's link-preview picture: "This weekend in / Winnipeg / Dec 4–6", or a series' own: festive (lights
  *  and snow) or Dunesday (the meerkat on a dune at sunset; nothing from the films). */
-export function blogCover(p: { city: string; dates: string; kicker?: string; theme?: "weekend" | "festive" | "dunesday" }): Slide {
+export function blogCover(p: { city: string; dates: string; kicker?: string; theme?: "weekend" | "festive" | "dunesday" | "newyear" }): Slide {
   const kicker = p.kicker ?? "This weekend in";
   const theme = p.theme ?? "weekend";
   const text = `<div class="logo" style="position:relative;z-index:3;font-size:40px;gap:14px"><img src="${ICON}" alt="" style="width:64px;height:64px">Meerkot</div>
@@ -317,6 +317,22 @@ export function blogCover(p: { city: string; dates: string; kicker?: string; the
   </svg>
   ${text}
   ${lookout(440, 40, -40, 540)}
+</div>`, OG, alt);
+  }
+  if (theme === "newyear") {
+    // fireworks over the lookout: bursts of rays in the categories' colours, outlined in ink like everything else
+    const bursts: [number, number, number, string][] = [[690, 150, 92, "var(--save)"], [905, 105, 70, "var(--sky)"], [1090, 175, 82, "#E879A0"], [800, 330, 54, "var(--sun)"]];
+    const rays = bursts.map(([x, y, r, colour]) => Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      const [x1, y1, x2, y2] = [x + Math.cos(a) * r * 0.32, y + Math.sin(a) * r * 0.32, x + Math.cos(a) * r, y + Math.sin(a) * r].map((v) => v.toFixed(1));
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${colour}" stroke-width="6" stroke-linecap="round"/>`;
+    }).join("")).join("");
+    const sparks = [[600, 300, 7], [985, 285, 6], [1150, 330, 8], [560, 90, 6], [760, 470, 5]]
+      .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="3"/>`).join("");
+    return page(`<div class="slide" style="padding:84px 80px 70px">
+  <svg width="1200" height="630" viewBox="0 0 1200 630" style="position:absolute;inset:0;z-index:1" aria-hidden="true">${rays}${sparks}</svg>
+  ${text}
+  ${lookout(400, 40, -40, 500)}
 </div>`, OG, alt);
   }
   if (theme === "dunesday") {

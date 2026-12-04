@@ -120,11 +120,11 @@ h1, h2, h3, p { margin: 0; }
   font-weight: 700;
   cursor: pointer;
 }
-.chip .dot { width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 3px; }
+.category-icon { flex: none; vertical-align: middle; }
+.pill .category-icon { margin-right: 6px; }
 .chip .count { font-size: 12px; font-weight: 500; color: var(--muted); }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .chip[aria-pressed="true"] .count { color: var(--bg); }
-.chip[aria-pressed="true"] .dot { border-color: var(--surface); }
 /* the price filter: one chip until it's opened; its options then sit beside it in the same row */
 .price-chip svg:last-child { transition: rotate 120ms; }
 .price-chip[aria-expanded="true"] svg:last-child { rotate: 180deg; }
