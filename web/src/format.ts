@@ -29,6 +29,18 @@ export function todayLocal(): string {
   return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
 }
 
+/** "2026-12-30" plus n days. */
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** "Dec 12–17", or "Dec 28 – Jan 3" across months. */
+export function spanText(from: string, to: string): string {
+  const [a, b] = [dateParts(from), dateParts(to)];
+  return a.mon === b.mon ? `${a.mon} ${a.day}–${b.day}` : `${a.mon} ${a.day} – ${b.mon} ${b.day}`;
+}
+
 /** "19:00" → "7:00 PM" */
 export function time12(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
@@ -115,13 +127,38 @@ export function nextShowtimes(e: ApiEvent): Showtime[] {
   return [...shows.filter((s) => !timesElsewhere(s)), ...shows.filter(timesElsewhere)];
 }
 
-/** The badge next to the date: films are "Now showing"; their end is only how far ahead times are posted. */
-export function untilText(e: ApiEvent): string {
-  if (e.showtimes.length) return e.startLocal.slice(0, 10) > todayLocal() ? "" : "Now showing"; // not out yet: the date says when
-  if (e.tags.includes("ongoing") && e.endLocal) {
-    const d = dateParts(e.endLocal);
+/** The days a film shows from `today` on, soonest first: the dates with times; for a cinema that keeps its times on
+ *  its own site, every day it's listed for. The feed has each cinema's next two days (GET /api/events/:id, all). */
+export function showDays(e: ApiEvent, today = todayLocal()): string[] {
+  const days = [...new Set(e.showtimes.filter((s) => s.times.length && s.date >= today).map((s) => s.date))].sort();
+  if (days.length || !e.showtimes.length) return days;
+  const all: string[] = [];
+  for (let d = firstDay(e, today); d <= lastDay(e) && all.length < 31; d = addDays(d, 1)) all.push(d);
+  return all;
+}
+
+/** The last day it's on: a run's end, a film's last listed showing. */
+export function lastDay(e: ApiEvent): string {
+  return [(e.endLocal ?? e.startLocal).slice(0, 10), ...e.showtimes.map((s) => s.date)].sort().at(-1)!;
+}
+
+/** The first day it's on from `today`: a film's next day with showtimes, a run's today, else the day it starts. */
+export function firstDay(e: ApiEvent, today = todayLocal()): string {
+  const shows = e.showtimes.filter((s) => s.times.length && s.date >= today).map((s) => s.date).sort();
+  if (shows.length) return shows[0];
+  const start = e.startLocal.slice(0, 10);
+  return start < today ? today : start;
+}
+
+/** The badge next to the date: how long it's on, when that's more than one day ("Until Dec 17": a film's last
+ *  listed showing, a run's end), so people can plan; a film with one day of times is "Now showing". */
+export function untilText(e: ApiEvent, today = todayLocal()): string {
+  const last = lastDay(e);
+  if (last > firstDay(e, today)) {
+    const d = dateParts(last);
     return `Until ${d.mon} ${d.day}`;
   }
+  if (e.showtimes.length) return e.startLocal.slice(0, 10) > today ? "" : "Now showing"; // not out yet: the date says when
   return "";
 }
 
@@ -138,23 +175,29 @@ export function popularityText(e: ApiEvent): string {
   return [p.popular && "Popular", `${p.interested} interested`, p.going && `${p.going} going`].filter(Boolean).join(" · ");
 }
 
-/** The card's time line. */
-export function whenText(e: ApiEvent): string {
+/** The card's time line. A film showing on several days says which ("Dec 12–17"), not only the next. */
+export function whenText(e: ApiEvent, today = todayLocal()): string {
   const shows = nextShowtimes(e);
   if (shows.length === 1 && timesElsewhere(shows[0])) return `Times on ${shows[0].cinema}’s site`;
-  if (shows.length === 1) return `${dateParts(shows[0].date).wd}: ${shows[0].times.map(time12).join(", ")}`;
-  if (shows.length > 1) return `Showtimes at ${shows.length} cinemas`;
+  const [first, last] = [firstDay(e, today), lastDay(e)];
+  if (shows.length === 1 && first === last) return `${dateParts(shows[0].date).wd}: ${shows[0].times.map(time12).join(", ")}`;
+  const where = shows.length === 1 ? shows[0].cinema : `${shows.length} cinemas`;
+  if (shows.length) return last > first ? `Showtimes ${spanText(first, last)} at ${where}` : `Showtimes at ${where}`;
   return e.times.length ? e.times.map(time12).join(", ") : "Start time on the listing";
+}
+
+/** The details screen's date: the day, or every day it's on ("Sat, Dec 12 – Thu, Dec 17"). */
+export function dateLine(e: ApiEvent, today = todayLocal()): string {
+  const [first, last] = [firstDay(e, today), lastDay(e)];
+  return last > first ? `${dateParts(first).long} – ${dateParts(last).long}` : dateParts(e.showtimes.length ? first : e.startLocal).long;
 }
 
 /** The details screen's time line. */
 export function timeLine(e: ApiEvent): string {
   const shows = nextShowtimes(e);
   if (shows.length === 1 && timesElsewhere(shows[0])) return `Times and tickets on ${shows[0].cinema}’s site, linked below`;
-  if (shows.length) return `Showtimes at ${shows.length} ${shows.length === 1 ? "cinema" : "cinemas"}, listed below`;
-  const parts = [e.times.length ? e.times.map(time12).join(", ") : "Start time on the listing"];
-  if (e.tags.includes("ongoing") && e.endLocal) parts.push(`runs until ${dateParts(e.endLocal).long}`);
-  return parts.join(" · ");
+  if (shows.length) return `Showtimes at ${shows.length} ${shows.length === 1 ? "cinema" : "cinemas"}: pick a day below`;
+  return e.times.length ? e.times.map(time12).join(", ") : "Start time on the listing";
 }
 
 /** Sort key: date (anything already running counts as today), then all-day before timed. */
