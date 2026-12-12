@@ -200,6 +200,11 @@ describe("GET /e/:id (a shared link)", () => {
     assert.equal(whenText(e, "CA", "2026-12-01"), "Sat, Dec 5", "a date-only listing has no time");
     const run = toApiEvent(eventDoc(ID.music, { startLocal: "2026-11-20", endLocal: "2026-12-06" }));
     assert.equal(whenText(run, "CA", "2026-12-01"), "Until Sun, Dec 6");
+    const note = toApiEvent(eventDoc(ID.music, { venue: { name: "For sponsorship and partnership contact Seun 08034873321", address: "Azuri Towers, Lagos" } }));
+    assert.deepEqual(note.venue, { name: "", address: "Azuri Towers, Lagos" }, "a note with a phone number isn't a venue: the address shows");
+    for (const name of ["Burton Cummings Theatre", "1855 Pembina Highway", "100 Arthur St, Winnipeg, MB R3B 1H3"]) {
+      assert.equal(toApiEvent(eventDoc(ID.music, { venue: { name, address: "" } })).venue.name, name);
+    }
     const film = toApiEvent(eventDoc(ID.film, { showtimes: [
       { cinema: "A", address: "", date: "2026-12-05", times: ["19:00"] }, { cinema: "B", address: "", date: "2026-12-05", times: ["20:00"] }] }));
     assert.equal(shareDescription({ ...film, startLocal: "2026-12-04" }, wpg, now), "Opens Fri, Dec 4 · 2 cinemas in Winnipeg · $25");
