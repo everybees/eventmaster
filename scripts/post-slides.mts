@@ -3,6 +3,7 @@
 // Each page is self-contained (fonts and logo inlined), so it draws the same anywhere.
 import { readFileSync } from "node:fs";
 import { styleFor } from "../web/src/categories.ts";
+import type { Theme } from "./post-picks.mts";
 
 export interface Size { width: number; height: number }
 export const POST: Size = { width: 1080, height: 1350 };  // Instagram's 4:5 portrait, the most room in the feed
@@ -106,13 +107,18 @@ const styleOf = (category: string) => styleFor(category); // an old name looks l
 
 // ---------- a city's weekend ----------
 
-export function coverSlide(p: { kicker: string; city: string; dates: string; swipe: string; size?: Size; alt: string }): Slide {
+/** `themes`: what's inside (themedPicks' labels), as pills under the dates. */
+export function coverSlide(p: { kicker: string; city: string; dates: string; swipe: string; themes?: Theme[]; size?: Size; alt: string }): Slide {
+  const themes = p.themes?.length
+    ? `<div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:52px;max-width:640px">${p.themes.map((t) => themePill(t)).join("")}</div>`
+    : "";
   return page(`<div class="slide">
   ${top()}
   <div style="position:relative;z-index:3;margin-top:96px;display:flex;flex-direction:column">
     <p class="display" style="font-size:86px">${esc(p.kicker)}</p>
     <h1 class="display" data-fit="96" style="font-size:210px;width:920px;max-height:420px;margin:14px 0 44px;overflow:hidden">${esc(p.city)}</h1>
     <span class="sticker">${esc(p.dates)}</span>
+    ${themes}
   </div>
   ${lookout(700, 0, -30, 830)}
   <span class="pill" style="position:absolute;z-index:3;left:80px;bottom:96px;box-shadow:8px 8px 0 var(--ink)">${esc(p.swipe)}</span>
@@ -128,7 +134,20 @@ export interface PickView {
   day: { wd: string; day: number; mon: string };
   /** The event's own picture, as a data: URI (scripts/post-pictures.mts): on top of the card, when there is one. */
   picture?: string | null;
+  /** Why it's in a weekend carousel (themedPicks): a pill over the kind's. A blockbuster's replaces it ("Movies"). */
+  theme?: Theme | null;
 }
+
+/** The labels' colours: the sun for the films, green for free, Christmas red, Nigeria's green for Detty December. */
+const THEME_STYLE: Record<Theme, { fill: string; on: string }> = {
+  Blockbuster: { fill: "#F4B63F", on: INK }, Free: { fill: "#9BE08F", on: INK },
+  Christmas: { fill: "#C8102E", on: "#fff" }, "Detty December": { fill: "#008751", on: "#fff" },
+};
+const themePill = (t: Theme, shadow = "6px 6px 0 var(--ink)") =>
+  `<span class="pill" style="background:${THEME_STYLE[t].fill};color:${THEME_STYLE[t].on};box-shadow:${shadow}">${esc(t)}</span>`;
+/** A pick's pills, top left: its label, then its kind (unless it's a blockbuster: that says it). */
+const pickPills = (v: PickView, s: { fill: string; on: string; short: string }, shadow?: string) => `<div class="pills">${v.theme ? themePill(v.theme, shadow) : ""}${
+  v.theme === "Blockbuster" ? "" : `<span class="pill" style="background:${s.fill};color:${s.on}${shadow ? `;box-shadow:${shadow}` : ""}">${esc(s.short)}</span>`}</div>`;
 
 export function pickSlide(v: PickView, i: number, n: number, alt: string): Slide {
   if (v.picture) return pictureSlide(v, v.picture, i, n, alt);
@@ -138,6 +157,7 @@ export function pickSlide(v: PickView, i: number, n: number, alt: string): Slide
   return page(`<style>
   .ev { position: relative; z-index: 2; flex: 1; min-height: 0; margin: 56px 0 46px; padding: 60px 60px 56px; display: flex; flex-direction: column; }
   .ev-head { display: flex; justify-content: space-between; align-items: flex-start; }
+  .pills { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
   .badge { display: flex; flex-direction: column; align-items: center; width: 196px; padding: 18px 0 20px; background: var(--sticker);
     border: 6px solid var(--ink); border-radius: 30px; box-shadow: 8px 8px 0 var(--ink); transform: rotate(4deg);
     font: 700 32px/1 "Inter Variable"; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -152,7 +172,7 @@ export function pickSlide(v: PickView, i: number, n: number, alt: string): Slide
   ${top(i, n, s.on)}
   <div class="card ev" style="box-shadow:16px 16px 0 ${shadow}">
     <div class="ev-head">
-      <span class="pill" style="background:${s.fill};color:${s.on}">${esc(s.short)}</span>
+      ${pickPills(v, s)}
       <div class="badge"><span>${v.day.wd}</span><b>${v.day.day}</b><span>${v.day.mon}</span></div>
     </div>
     <h2 class="display title" data-fit="56">${esc(v.title)}</h2>
@@ -182,7 +202,7 @@ function pictureSlide(v: PickView, picture: string, i: number, n: number, alt: s
   .pic .photo { position: relative; display: block; max-width: none; }
   .pic .photo.fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .pic.blank img { display: none; }
-  .pic .pill { position: absolute; z-index: 2; left: 30px; top: 30px; box-shadow: 6px 6px 0 var(--ink); }
+  .pic .pills { position: absolute; z-index: 2; left: 30px; top: 30px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
   .badge { position: absolute; z-index: 2; right: 30px; top: 24px; display: flex; flex-direction: column; align-items: center; width: 170px;
     padding: 16px 0 18px; background: var(--sticker); border: 6px solid var(--ink); border-radius: 28px; box-shadow: 7px 7px 0 var(--ink);
     transform: rotate(4deg); font: 700 28px/1 "Inter Variable"; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -200,7 +220,7 @@ function pictureSlide(v: PickView, picture: string, i: number, n: number, alt: s
     <div class="pic" data-pic>
       <img class="blur" src="${picture}" alt="">
       <img class="photo" src="${picture}" alt="">
-      <span class="pill" style="background:${s.fill};color:${s.on}">${esc(s.short)}</span>
+      ${pickPills(v, s, "6px 6px 0 var(--ink)")}
       <div class="badge"><span>${v.day.wd}</span><b>${v.day.day}</b><span>${v.day.mon}</span></div>
     </div>
     <div class="body">

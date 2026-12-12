@@ -211,12 +211,16 @@ export const isDetty = (city: Pick<CityInfo, "country">) => city.country === "NG
 /** Open to the public: not a staff party, a conference, someone's house or a sale. */
 const isOpen = (e: ApiEvent) => forThePublic(e) && !WORK.test(e.title);
 
-/** Whether it's a festive-season event the public can go to. */
-export function isFestive(e: ApiEvent, city: Pick<CityInfo, "country">): boolean {
-  if (!isOpen(e)) return false;
-  if (e.tags.includes("holiday") || FESTIVE.test(e.title)) return true;
-  return isDetty(city) && (DECEMBER_OUT.includes(categoryOf(e.category)) || DETTY.test(e.title));
+/** What kind of festive-season event the public can go to it is, if it is one: Christmas (or another of the
+ *  season's holidays), or in Nigeria, one of Detty December's nights out. The social posts label picks with it. */
+export function festiveLabel(e: ApiEvent, city: Pick<CityInfo, "country">): "Christmas" | "Detty December" | null {
+  if (!isOpen(e)) return null;
+  if (e.tags.includes("holiday") || FESTIVE.test(e.title)) return "Christmas";
+  return isDetty(city) && (DECEMBER_OUT.includes(categoryOf(e.category)) || DETTY.test(e.title)) ? "Detty December" : null;
 }
+
+/** Whether it's a festive-season event the public can go to. */
+export const isFestive = (e: ApiEvent, city: Pick<CityInfo, "country">) => festiveLabel(e, city) !== null;
 
 interface SectionRule { heading: string; detty?: string; max: number; dettyMax?: number; test: (e: ApiEvent) => boolean }
 const of = (...categories: string[]) => (e: ApiEvent) => categories.includes(categoryOf(e.category));

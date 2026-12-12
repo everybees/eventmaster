@@ -1,9 +1,11 @@
 // Social posts (Instagram's sizes), drawn from the events in the database:
-//   npm run posts -- [--prod] [--cities winnipeg,lagos] [--weekend 2026-12-04] [--skip evt_…,evt_…] [--week] [--first-week] [--out posts]
+//   npm run posts -- [--prod] [--cities winnipeg,lagos] [--weekend 2026-12-04 | --from 2026-12-12] [--skip evt_…,evt_…] [--week] [--first-week] [--out posts]
 //   npm run posts -- --og      redraws web/public/og.png, the picture in link previews when there's no event picture
-// The weekend is this week's (from Saturday on, next week's), or --weekend's.
-// For each city (all of them unless --cities): "This weekend in …", a carousel for Thursday (a cover, up to six picks,
-// an end slide), and "Tonight in …", a story for Friday. --week adds "This week in …" for Monday (Monday to Sunday,
+// The weekend is this week's (from Saturday on, next week's), or --weekend's. --from (a Friday, Saturday or Sunday)
+// is for posts made during a weekend: what's left of it, from that day, to post that morning.
+// For each city (all of them unless --cities): "This weekend in …", a carousel for Thursday (a cover, up to eight picks:
+// the blockbusters, what's free and, in December, Christmas (scripts/post-picks.mts' themedPicks), an end slide), and
+// "Tonight in …", a story for Friday (or --from's day). --week adds "This week in …" for Monday (Monday to Sunday,
 // up to eight picks, two a day at most), --first-week the brand's introductions for the other days. Each pick's slide
 // shows the event's own picture (scripts/post-pictures.mts); one whose picture won't load gives way to the next best.
 // Writes posts/<Monday>/: a folder per post (its slides, and caption.txt with the caption and alt text),
@@ -18,9 +20,10 @@ import { clockText, dateBits, dayText, firstTime, priceLabel, rangeText } from "
 import { todayIn } from "../netlify/lib/models.mts";
 import { zonedTime } from "../netlify/lib/reminders.mts";
 import {
-  addDays, emojiFor, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, roundupCaption, tidyTitle, tonightCaption,
-  tonightPicks, weekendAhead, weekendPicks,
+  addDays, emojiFor, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, roundupCaption, themedCaption, themedPicks, tidyTitle,
+  tonightCaption, tonightPicks, weekendAhead, weekendOf, weekendPicks, type Theme, type ThemedPick,
 } from "./post-picks.mts";
+import { festiveLabel } from "./blog-topics.mts";
 import { pictureFor } from "./post-pictures.mts";
 import {
   artActions, artCities, artLookout, artSources, artStack, artSuggest, artSwipe, brandSlide, coverSlide, endSlide, esc,
@@ -67,7 +70,10 @@ try {
   if (unknown.length) throw new Error(`Not a city with a feed: ${unknown.join(", ")}. They are: ${live.map((c) => c.slug).join(", ")}`);
   const cities = wanted.length ? wanted.map((s) => live.find((c) => c.slug === s)!) : live;
   const home = cities[0];
-  const { fri, sun } = weekendAhead(arg("weekend") ?? todayIn(home.timezone));
+  const from = arg("from");
+  const { fri, sun } = from ? weekendOf(from) : weekendAhead(arg("weekend") ?? todayIn(home.timezone));
+  const start = from ?? fri; // the first day the weekend's posts cover
+  const posting = from ?? addDays(fri, -1); // the weekend carousel's day: Thursday, or --from's
   const monday = addDays(fri, -4);
   const day = (n: number) => addDays(monday, n);
   const skip = new Set(list("skip"));
@@ -94,14 +100,16 @@ try {
         posts.push(roundupPost(city, picks, pictures, monday, sun, "This week", day(0), local(city, day(0), "17:00"), `1-mon-week-${tag}`));
       } else console.warn(`${city.name}: only ${picks.length} picks for ${monday} to ${sun}, so no "This week" post`);
     }
-    const events = await eventsFor(city, fri, sun);
-    const { picks, pictures } = await pictured((s) => weekendPicks(events, fri, sun, 6, s), skip);
-    if (picks.length >= 3) {
-      posts.push(roundupPost(city, picks, pictures, fri, sun, "This weekend", day(3), local(city, day(3), "17:00"), `4-thu-weekend-${tag}`));
-    } else console.warn(`${city.name}: only ${picks.length} picks for ${fri} to ${sun}, so no weekend post`);
-    const tonight = tonightPicks(events, fri, 3, skip);
-    if (tonight.length >= 2) posts.push(tonightPost(city, tonight, fri, local(city, fri, "16:00"), `5-fri-tonight-${tag}`));
-    else console.warn(`${city.name}: only ${tonight.length} picks for Friday evening, so no "Tonight" story`);
+    const events = await eventsFor(city, start, sun);
+    const festive = (e: ApiEvent) => (christmasSeason(start) ? festiveLabel(e, city) : null);
+    const themed = await pictured((s) => themedPicks(events, start, sun, festive, s, { since: fri }), skip, (p) => p.e);
+    if (themed.picks.length >= 3) {
+      posts.push(roundupPost(city, themed.picks.map((p) => p.e), themed.pictures, start, sun, "This weekend", posting,
+        local(city, posting, from ? "09:00" : "17:00"), `${dayTag(posting)}-weekend-${tag}`, themed.picks));
+    } else console.warn(`${city.name}: only ${themed.picks.length} picks for ${start} to ${sun}, so no weekend post`);
+    const tonight = tonightPicks(events, start, 3, skip);
+    if (tonight.length >= 2) posts.push(tonightPost(city, tonight, start, local(city, start, "16:00"), `${dayTag(start)}-tonight-${tag}`));
+    else console.warn(`${city.name}: only ${tonight.length} picks for ${start}'s evening, so no "Tonight" story`);
   }
   if (flag("first-week")) posts.push(...brandPosts(live, cities, day, everywhere));
   posts.sort((a, b) => a.folder.localeCompare(b.folder));
@@ -134,22 +142,34 @@ function eventsFor(city: CityInfo, from: string, to: string): Promise<ApiEvent[]
   return weekendEvents(db, city, from, to);
 }
 
+/** Christmas posts' season: December, up to Boxing Day. */
+function christmasSeason(date: string): boolean {
+  return date.slice(5, 7) === "12" && date.slice(8) <= "26";
+}
+
+/** "4-thu" for a Thursday: a post's folder starts with its day of the week (Monday is 1), so they sort in order. */
+function dayTag(date: string): string {
+  const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return `${wd === 0 ? 7 : wd}-${["sun", "mon", "tue", "wed", "thu", "fri", "sat"][wd]}`;
+}
+
 /**
  * `choose`'s picks, each with a picture that loads: one without one makes way for the next best (`choose` is asked
  * again, leaving it out). If that would mean fewer picks, the picks as they come, with pictures where they have them.
+ * `eventOf`: the event in a pick (a themed pick has its label too).
  */
-async function pictured(choose: (skip: Set<string>) => ApiEvent[], skip: Set<string>) {
+async function pictured<T>(choose: (skip: Set<string>) => T[], skip: Set<string>, eventOf: (pick: T) => ApiEvent = (p) => p as ApiEvent) {
   const pictures = new Map<string, string>();
   const without = new Set(skip);
   const plain = choose(skip);
   let picks = plain;
   for (let round = 0; round < 10; round++) {
-    const loaded = await Promise.all(picks.map((e) => pictureFor(e)));
-    picks.forEach((e, i) => (loaded[i] ? pictures.set(e.id, loaded[i]!) : without.add(e.id)));
+    const loaded = await Promise.all(picks.map((p) => pictureFor(eventOf(p))));
+    picks.forEach((p, i) => (loaded[i] ? pictures.set(eventOf(p).id, loaded[i]!) : without.add(eventOf(p).id)));
     if (loaded.every(Boolean)) break;
     picks = choose(without);
   }
-  const all = picks.every((e) => pictures.has(e.id)) && picks.length >= plain.length;
+  const all = picks.every((p) => pictures.has(eventOf(p).id)) && picks.length >= plain.length;
   return { picks: all ? picks : plain, pictures };
 }
 
@@ -167,24 +187,30 @@ function priceFor(e: ApiEvent, city: CityInfo): string | null {
   return e.price.currency && e.price.currency !== city.currency ? null : priceLabel(e, city.currency);
 }
 
-/** "This weekend in …" or "This week in …": a cover, a slide a pick (with its picture, where it has one), an end. */
+/** "This weekend in …" or "This week in …": a cover, a slide a pick (with its picture, where it has one), an end.
+ *  `themed`: the picks with their labels (themedPicks), for the cover, the slides and the caption. */
 function roundupPost(city: CityInfo, picks: ApiEvent[], pictures: Map<string, string>, from: string, to: string,
-  label: "This weekend" | "This week", date: string, when: string, folder: string): Post {
+  label: "This weekend" | "This week", date: string, when: string, folder: string, themed?: ThemedPick[]): Post {
   const n = picks.length + 2;
   const dates = rangeText(from, to, city.country);
+  const themeOf = new Map(themed?.map((p) => [p.e.id, p.theme]));
+  const themes = [...new Set(themed?.map((p) => p.theme))].filter((t): t is Theme => t !== null);
+  const titled = picks.map((e) => ({ ...e, title: shortTitle(e.title, city) }));
   const slides = [
-    coverSlide({ kicker: `${label} in`, city: city.name, dates, swipe: `Swipe for ${picks.length} picks →`,
-      alt: `${label} in ${city.name}, ${dates}: Meerkot's picks.` }),
+    coverSlide({ kicker: `${label} in`, city: city.name, dates, swipe: `Swipe for ${picks.length} picks →`, themes,
+      alt: `${label} in ${city.name}, ${dates}: Meerkot's picks${themes.length ? ` (${themes.join(", ")})` : ""}.` }),
     ...picks.map((e, i) => pickSlide({
       category: e.category, title: shortTitle(e.title, city), when: pickWhen(e, from, city.country), place: pickPlace(e),
-      price: priceFor(e, city), day: dateBits(firstDayFrom(e, from)), picture: pictures.get(e.id),
-    }, i + 2, n, pickAlt({ ...e, title: shortTitle(e.title, city) }, from, city.country))),
+      price: priceFor(e, city), day: dateBits(firstDayFrom(e, from)), picture: pictures.get(e.id), theme: themeOf.get(e.id),
+    }, i + 2, n, `${themeOf.get(e.id) ? `${themeOf.get(e.id)}. ` : ""}${pickAlt(titled[i], from, city.country)}`)),
     endSlide({ headline: "There’s more on Meerkot", lead: `Swipe through everything on in ${city.name} ${label.toLowerCase()}, and save what you like.`,
       cta: "Link in bio · free · no sign-up", i: n, n, alt: "There's more on Meerkot. Link in bio, free, no sign-up." }),
   ];
   return {
     folder, day: date, title: `${label} in ${city.name}`, kind: `Carousel, ${n} slides`, when, slides,
-    caption: roundupCaption(city, picks.map((e) => ({ ...e, title: shortTitle(e.title, city) })), from, to, label),
+    caption: themed
+      ? themedCaption(city, titled.map((e) => ({ e, theme: themeOf.get(e.id) ?? null })), from, to)
+      : roundupCaption(city, titled, from, to, label),
     notes: [
       "Check each pick's listing before posting (times and venues change). Leave one out with --skip and run it again:",
       ...picks.map((e) => `${emojiFor(e.category)} ${shortTitle(e.title, city)} (${e.id}): ${e.tickets?.url ?? e.url}`),

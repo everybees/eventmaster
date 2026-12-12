@@ -5,8 +5,10 @@ import { describe, test } from "node:test";
 import type { ApiEvent } from "../shared/types.ts";
 import type { CityInfo } from "../netlify/lib/cities.mts";
 import {
-  addDays, hashtags, onBetween, pickAlt, pickWhen, roundupCaption, tidyTitle, tonightPicks, weekendAhead, weekendCaption, weekendPicks,
+  addDays, hashtags, onBetween, pickAlt, pickWhen, roundupCaption, themedCaption, themedPicks, tidyTitle, tonightPicks, weekendAhead,
+  weekendCaption, weekendOf, weekendPicks,
 } from "../scripts/post-picks.mts";
+import { festiveLabel } from "../scripts/blog-topics.mts";
 import { fullSize } from "../scripts/post-pictures.mts";
 
 const WPG: CityInfo = { slug: "winnipeg", name: "Winnipeg", region: "MB", country: "CA", timezone: "America/Winnipeg", currency: "CAD", lat: 0, lon: 0 };
@@ -75,6 +77,7 @@ describe("weekend picks", () => {
       ev({ title: "2026 Rising Edge Alberta Holiday Party", category: "Nightlife" }),
       ev({ title: "Jacobs 2026 Holiday Social", category: "Community & Fundraisers" }), // a company's, at a hotel
       ev({ title: "Winnipeg Ember FC Season Ticket Deposit", category: "Active" }),
+      ev({ title: "Vicamzhairs Christmas sales", category: "Markets & Fairs" }), // a shop's discounts
       ev({ title: "Skipped", category: "Arts & Theatre" }),
     ], FRI, SUN, 6, new Set([`evt_${String(n).padStart(16, "0")}`]));
     assert.deepEqual(picks.map((e) => e.title), ["Winter Lights Festival"]);
@@ -114,6 +117,74 @@ describe("weekend picks", () => {
       ev({ title: "Tomorrow", startLocal: "2026-12-05T19:00" }),
     ], FRI, 4);
     assert.deepEqual(picks.map((e) => e.title), ["Early show", "Late show", "An Evening of Poetry"]);
+  });
+});
+
+describe("the weekend carousel: blockbusters, free, Christmas", () => {
+  const SAT = "2026-12-05";
+  const film = (title: string, shows: [cinema: string, date: string, times: string[]][]) => ev({
+    title, category: "Movies & Film", startLocal: "2026-11-27", times: [],
+    showtimes: shows.map(([cinema, date, times]) => ({ cinema, address: "", date, times, tickets: times.map(() => "") })),
+  });
+  const big = film("Big", [["A", SAT, ["13:00", "16:00", "19:00"]], ["B", "2026-12-06", ["14:00", "20:00"]]]);
+  const wide = film("Wide", [["A", SAT, ["18:00"]], ["B", SAT, ["18:00"]], ["C", SAT, ["18:00"]]]);
+  const small = film("Small", [["A", SAT, ["21:00"]]]);
+  const friday = film("Friday only", [["A", FRI, ["12:00", "15:00", "18:00", "21:00", "23:00", "23:30"]]]);
+  const parade = ev({ title: "Santa Claus Parade", category: "Community", startLocal: "2026-12-05T17:00", times: ["17:00"],
+    price: { text: "Free", free: true, currency: null }, cost: "Free" });
+  const concert = ev({ title: "Christmas Concert", startLocal: "2026-12-06T19:00", times: ["19:00"] });
+  const market = ev({ title: "Holiday Market", category: "Markets & Fairs", startLocal: "2026-12-05T10:00", times: ["10:00"] });
+  const jazz = ev({ title: "Jazz", startLocal: "2026-12-05T20:00", times: ["20:00"] });
+  const events = [small, wide, friday, big, jazz, market, concert, parade];
+  const christmas = (e: ApiEvent) => festiveLabel(e, WPG);
+
+  test("the films showing most from that day on, then what's free, then Christmas: each event once, with its label", () => {
+    const picks = themedPicks(events, SAT, SUN, christmas, new Set(), { films: 2 });
+    assert.deepEqual(picks.map((p) => [p.e.title, p.theme]), [
+      ["Big", "Blockbuster"], ["Wide", "Blockbuster"], // 5 showings, then 3; Friday's six are over
+      ["Santa Claus Parade", "Free"], // free and Christmas: free comes first
+      ["Holiday Market", "Christmas"], ["Christmas Concert", "Christmas"], // in the order they happen; no Jazz
+    ]);
+    assert.deepEqual(themedPicks(events, SAT, SUN, christmas, new Set([big.id]), { films: 2 }).slice(0, 2).map((p) => p.e.title),
+      ["Wide", "Small"], "one skipped by hand makes way");
+    assert.equal(themedPicks(events, SAT, SUN, christmas, new Set(), { n: 4, films: 2 }).length, 4);
+    // made on Saturday: a fair that opened Friday is still this weekend's, ahead of one that's run since November
+    const fair = ev({ title: "Christmas Fair", category: "Markets & Fairs", startLocal: FRI, endLocal: SUN, times: [] });
+    const old = ev({ title: "Christmas Bazaar", category: "Markets & Fairs", startLocal: "2026-11-20", endLocal: SUN, times: [] });
+    const fairs = (since?: string) => themedPicks([old, fair], SAT, SUN, christmas, new Set(), { n: 1, films: 0, free: 0, since })
+      .map((p) => p.e.title);
+    assert.deepEqual(fairs(FRI), ["Christmas Fair"]);
+  });
+
+  test("out of season, the weekend's best picks follow the films and what's free, unlabelled", () => {
+    const picks = themedPicks(events, SAT, SUN, () => null, new Set(), { films: 1 });
+    assert.deepEqual(picks.slice(0, 2).map((p) => p.theme), ["Blockbuster", "Free"]);
+    assert.ok(picks.slice(2).every((p) => p.theme === null) && picks.some((p) => p.e === jazz));
+  });
+
+  test("Christmas, and in Nigeria, Detty December's nights out", () => {
+    const party = ev({ title: "Afrobeats Night", category: "Nightlife" });
+    assert.equal(festiveLabel(party, LAGOS), "Detty December");
+    assert.equal(festiveLabel(party, WPG), null);
+    assert.equal(festiveLabel(concert, LAGOS), "Christmas");
+    assert.equal(festiveLabel(ev({ title: "2026 Holiday Party" }), WPG), null, "a company's party isn't for the public");
+  });
+
+  test("posts made during a weekend: the weekend that day is in", () => {
+    for (const day of [FRI, SAT, SUN]) assert.deepEqual(weekendOf(day), { fri: FRI, sun: SUN }, day);
+    assert.throws(() => weekendOf("2026-12-03"), /isn't a Friday, Saturday or Sunday/);
+  });
+
+  test("the caption has a part for each label, and the season's tags", () => {
+    const picks = themedPicks(events, SAT, SUN, christmas, new Set(), { films: 1 });
+    const caption = themedCaption(WPG, picks, SAT, SUN);
+    assert.ok(caption.startsWith("This weekend in Winnipeg, Dec 5–6 👀 The blockbusters, what’s free, and Christmas:"), caption.split("\n")[0]);
+    assert.ok(caption.includes("🍿 BLOCKBUSTERS\n\n🎬 Big\nSat, Dec 5 · from 1 PM · 2 cinemas\n\n🆓 FREE\n\n🤝 Santa Claus Parade\n"), caption);
+    assert.ok(caption.includes("🎄 CHRISTMAS\n\n🛍️ Holiday Market\n"));
+    assert.ok(caption.endsWith("#WinnipegWeekend #WinnipegChristmas #Meerkot"));
+    const lagos = themedCaption(LAGOS, [{ e: big, theme: "Blockbuster" }, { e: jazz, theme: "Detty December" }], SAT, SUN);
+    assert.ok(lagos.startsWith("This weekend in Lagos, 5–6 Dec 👀 The blockbusters and Detty December:"), lagos.split("\n")[0]);
+    assert.ok(lagos.endsWith("#LagosWeekend #DettyDecember #Meerkot"));
   });
 });
 

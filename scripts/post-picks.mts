@@ -49,8 +49,9 @@ const NOT_OUT = new RegExp(String.raw`\b(agm|alumni|reunion|members|convention|c
 /** Staff parties, AGMs and reunions: festive, listed, but not for the public ("2026 Pembina Holiday Party",
  *  "Jacobs 2026 Holiday Social": a year and a holiday party, and nothing else, is a company's). */
 const PRIVATE = /\b(staff|employees?|office|corporate|members only|annual general meeting|agm|alumni|reunion)\b|\b(group|company|team) (christmas|holiday) (party|lunch|dinner)\b|^(?:[^\s|]+\s+){0,3}\d{4}\s+[^|]*\b(holiday|christmas)\s+(party|lunch|social|mixer)\s*$/i;
-/** Selling something, not an outing: a season ticket's deposit is "on" the day it's due. */
-const SELLING = /\bseason tickets?\b|\bticket deposit\b|\bmemberships?\b|\bgift cards?\b/i;
+/** Selling something, not an outing: a season ticket's deposit is "on" the day it's due, and a shop's "Christmas
+ *  sales" are its discounts (a "Christmas Craft Sale" is a market, and stays). */
+const SELLING = /\bseason tickets?\b|\bticket deposit\b|\bmemberships?\b|\bgift cards?\b|\b(christmas|xmas|holiday) sales\b/i;
 const AT_HOME = /^(my|our) (house|home|place)\.?$/i;
 /** Whether anyone who sees the post (or reads the article) could go: not a staff party, a sale, or someone's house. */
 export const forThePublic = (e: ApiEvent) => !PRIVATE.test(e.title) && !SELLING.test(e.title) && !AT_HOME.test(e.venue.name.trim());
@@ -78,12 +79,14 @@ export const titleKey = (e: ApiEvent) => e.title.normalize("NFKD").replace(/\p{M
  * Up to `n` picks for a weekend (or a week), `from` to `to`: the best of each kind first, a second of a kind only if
  * there's room, one film at most, nothing online, members-only or selling something, and at most `perDay` one-day
  * events on any one day (a week's picks spread out, rather than all landing on Saturday; a market on all weekend or a
- * film doesn't crowd its first day). In the order they happen. `skip`: event IDs left out by hand.
+ * film doesn't crowd its first day). In the order they happen. `skip`: event IDs left out by hand. `since`: the day the
+ * weekend began, when the picks are for what's left of it (a market that opened on Friday is still this weekend's).
  */
-export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6, skip: Set<string> = new Set(), perDay = n): ApiEvent[] {
+export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6, skip: Set<string> = new Set(), perDay = n,
+  since = from): ApiEvent[] {
   const ranked = events
     .filter((e) => onBetween(e, from, to) && !skip.has(e.id))
-    .map((e) => ({ e, s: score(e, from) }))
+    .map((e) => ({ e, s: score(e, since) }))
     .filter((r) => r.s >= 0)
     .sort((a, b) => b.s - a.s || a.e.id.localeCompare(b.e.id));
   const picked: ApiEvent[] = [];
@@ -102,6 +105,56 @@ export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6
     }
   }
   return picked.sort((a, b) => order(a, from).localeCompare(order(b, from)));
+}
+
+/** What a weekend carousel's picks are: the films showing most, what's free, and the season's (Christmas; in Nigeria,
+ *  Detty December's nights out too). The label goes on the pick's slide and heads its part of the caption. */
+export type Theme = "Blockbuster" | "Free" | "Christmas" | "Detty December";
+export interface ThemedPick { e: ApiEvent; theme: Theme | null }
+
+/** A film's showings with times, `from` to `to`. */
+const showingsIn = (e: ApiEvent, from: string, to: string) => e.showtimes.filter((s) => s.date >= from && s.date <= to && s.times.length);
+/** The listing says so: its price, or "free" in its title (crawler/events.py's cost_type). */
+const isFree = (e: ApiEvent) => e.cost === "Free" || e.price.free === true;
+
+/**
+ * A weekend's picks, `from` to `to`, in three parts: up to `films` blockbusters (the films with the most showings
+ * then, the biggest first), up to `free` free things to do, then festive ones (`festive` labels them; it says null to
+ * everything out of season), up to `n` picks in all. With nothing festive, the weekend's best picks fill the rest,
+ * unlabelled. An event goes in the first part it fits, and the free and festive parts follow weekendPicks' rules (a
+ * kind each first, in the order they happen). `skip`: event IDs left out by hand; `since`: as weekendPicks'.
+ */
+export function themedPicks(events: ApiEvent[], from: string, to: string, festive: (e: ApiEvent) => Theme | null,
+  skip: Set<string> = new Set(), { n = 8, films = 3, free = 2, since = from } = {}): ThemedPick[] {
+  const showing = events
+    .filter((e) => showingsIn(e, from, to).length && !skip.has(e.id) && forThePublic(e))
+    .map((e) => {
+      const shows = showingsIn(e, from, to);
+      return { e, times: shows.reduce((k, s) => k + s.times.length, 0), cinemas: new Set(shows.map((s) => s.cinema)).size };
+    })
+    .sort((a, b) => b.times - a.times || b.cinemas - a.cinemas || a.e.id.localeCompare(b.e.id));
+  const picked: ThemedPick[] = [];
+  const titles = new Set<string>();
+  const add = (e: ApiEvent, theme: Theme | null) => {
+    picked.push({ e, theme });
+    titles.add(titleKey(e));
+  };
+  for (const { e } of showing) if (picked.length < films && !titles.has(titleKey(e))) add(e, "Blockbuster");
+  /** Not a film in cinemas (those are the blockbusters' part), nor picked already. */
+  const others = (test: (e: ApiEvent) => boolean) => events.filter((e) => !e.showtimes.length && !titles.has(titleKey(e)) && test(e));
+  for (const e of weekendPicks(others(isFree), from, to, Math.min(free, n - picked.length), skip, undefined, since)) add(e, "Free");
+  const seasonal = weekendPicks(others((e) => festive(e) !== null), from, to, n - picked.length, skip, undefined, since);
+  for (const e of seasonal) add(e, festive(e));
+  if (!seasonal.length) for (const e of weekendPicks(others(() => true), from, to, n - picked.length, skip, undefined, since)) add(e, null);
+  return picked;
+}
+
+/** The weekend a Friday, Saturday or Sunday is in: for posts made during it, of what's left. */
+export function weekendOf(day: string): { fri: string; sun: string } {
+  const wd = new Date(`${day}T12:00:00Z`).getUTCDay(); // 0 Sunday … 6 Saturday
+  if (![5, 6, 0].includes(wd)) throw new Error(`${day} isn't a Friday, Saturday or Sunday`);
+  const fri = addDays(day, -((wd + 2) % 7));
+  return { fri, sun: addDays(fri, 2) };
 }
 
 /** The day it's on, if it's on just one day from `from` to `to`: not a film, nor a run. */
@@ -201,6 +254,32 @@ export function roundupCaption(city: CityInfo, picks: ApiEvent[], from: string, 
   return [
     `${label} in ${city.name}, ${rangeText(from, to, city.country)} 👀 Here’s what we spotted:`,
     ...lines,
+    `There’s lots more on in ${city.name}. ${LINK}`,
+    tags.join(" "),
+  ].join("\n\n");
+}
+
+const THEME_HEADS: Record<Theme, { head: string; intro: string }> = {
+  Blockbuster: { head: "🍿 BLOCKBUSTERS", intro: "the blockbusters" },
+  Free: { head: "🆓 FREE", intro: "what’s free" },
+  Christmas: { head: "🎄 CHRISTMAS", intro: "Christmas" },
+  "Detty December": { head: "🎉 DETTY DECEMBER", intro: "Detty December" },
+};
+
+/** The weekend carousel's caption (themedPicks): a part for each label, in the carousel's order, each pick with when
+ *  and where; then the link and the city's tags, with its Christmas tag and #DettyDecember when they're in it. */
+export function themedCaption(city: CityInfo, picks: ThemedPick[], from: string, to: string): string {
+  const themes = [...new Set(picks.map((p) => p.theme))];
+  const line = (e: ApiEvent) => `${emojiFor(e.category)} ${e.title}\n${pickWhen(e, from, city.country)} · ${pickPlace(e)}`;
+  const parts = themes.map((t) => [t ? THEME_HEADS[t].head : "✨ ALSO ON", ...picks.filter((p) => p.theme === t).map((p) => line(p.e))].join("\n\n"));
+  const named = themes.filter((t): t is Theme => t !== null).map((t) => THEME_HEADS[t].intro);
+  const intro = named.length ? new Intl.ListFormat("en", { type: "conjunction" }).format(named) : "here’s what we spotted";
+  const own = hashtags(city); // #Meerkot last
+  const tags = [...own.slice(0, -1), ...(themes.includes("Christmas") ? [`${own[0]}Christmas`] : []),
+    ...(themes.includes("Detty December") ? ["#DettyDecember"] : []), own[own.length - 1]];
+  return [
+    `This weekend in ${city.name}, ${rangeText(from, to, city.country)} 👀 ${intro[0].toUpperCase()}${intro.slice(1)}:`,
+    ...parts,
     `There’s lots more on in ${city.name}. ${LINK}`,
     tags.join(" "),
   ].join("\n\n");
