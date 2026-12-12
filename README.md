@@ -191,12 +191,12 @@ To make a requested city permanent (cinemas, local sources, venue rules), add it
 
 - **Not categories, but filters across them all** (the app's first row of chips): Price, For kids (the `family`
   tag), 18+ (`adults`), and Festive (`holiday`) while there are festive events.
-- **Films in cinemas** (rows with showtimes, from CinemaClock, Silverbird and Filmhouse) are cards in a stack of
-  their own, behind the "In cinemas" chip beside All, not in All (a city's 40 films would bury everything else):
-  new ones first ("1st week" in the cinema's listing), then the most widely shown. For kids: rated G or PG. Another
-  site's listing of one of those films stays out of the other stacks.
+- **Films in cinemas** (rows with showtimes, from CinemaClock, Silverbird and Filmhouse) are cards under Movies,
+  ahead of its film nights and screenings, and not in All (a city's 40 films would bury everything else): new ones
+  first ("1st week" in the cinema's listing), then the most widely shown. The Movies chip counts both. For kids:
+  rated G or PG. Another site's listing of one of those films stays out of the other stacks.
 - **One row of chips:** Filters (folded; it opens a row with Price, For kids, 18+ and Festive while they're chosen,
-  and says what's on when folded: "For kids", "Filters · 2"), All, In cinemas, then the categories.
+  and says what's on when folded: "For kids", "Filters · 2"), All, then the categories.
 - **"Other"** is only the keyword rules' fallback when Claude isn't there to decide; it has no chip.
 - **The old categories** (until December 2026: Music & Concerts, Family & Kids, Professional & Learning…) are mapped
   to today's wherever they turn up: events stored before, saved copies on phones, taps in the stats, blog articles'
@@ -326,6 +326,7 @@ Instagram posts drawn from the events in the database, in the app's look:
 
 ```sh
 npm run posts -- --prod --cities winnipeg,lagos,calgary              # this week's weekend posts, from production
+npm run posts -- --prod --cities winnipeg,lagos,calgary --week       # plus "This week in …" for Monday
 npm run posts -- --prod --cities winnipeg,lagos --first-week         # plus the brand's introductions, for every day
 npm run posts -- --prod --cities lagos --skip evt_0123456789abcdef   # again, without a pick that shouldn't be there
 npm run posts -- --og                                                # redraws web/public/og.png
@@ -333,13 +334,15 @@ npm run posts -- --og                                                # redraws w
 
 - **Each city:** "This weekend in …" for Thursday, a carousel (a cover, up to six picks, an end slide), and
   "Tonight in …" for Friday, a story. The weekend is this week's, or from Saturday on next week's
-  (`--weekend 2026-12-04` picks one).
+  (`--weekend 2026-12-04` picks one). `--week` adds "This week in …" for Monday: Monday to Sunday, up to eight
+  picks, at most two one-day events on any day, so the week isn't all Saturday.
 - **The picks** (`scripts/post-picks.mts`):
   - the best of each kind first, then a second of a kind if there's room;
   - what people liked ranks highest (popularity);
   - one film at most;
   - nothing online, members-only (AGMs, conferences), selling something (property expos) or without a place;
   - so a city with few good listings gets fewer picks, or no post.
+  - a pick whose picture won't load gives way to the next best, unless that would mean fewer picks.
   - "Tonight" takes what starts from 5 PM, and date-only listings that are clearly an evening out.
 - **`--first-week`** adds, for the other days:
   - Meet Meerkot (a carousel);
@@ -351,8 +354,14 @@ npm run posts -- --og                                                # redraws w
   - a folder per post, holding its slides and `caption.txt` (the caption, alt text and notes);
   - `plan.md`, the week day by day, with times in each city;
   - `index.html`, to see it all at once, with Copy buttons.
-- **No pictures from listings:** the slides are drawn, not cut from organizers' photos, whose rights aren't ours to
-  post.
+- **Pictures:** each pick's slide shows the event's own picture from its listing (`scripts/post-pictures.mts`).
+  - AllEvents' 500 × 250 thumbnails are swapped for the original; the title cards it makes up don't count.
+  - A picture close to the box's shape fills it; a poster is shown whole, on a blur of itself.
+  - They're the organizers' pictures (a film's is the studio's poster): tag the organizers, and take a pick out with
+    `--skip` if one asks.
+- **Prices** show only in the city's own currency. US dollars in Canada are a plugin's default, and dollars or pounds
+  on a Lagos listing are a ticket site's conversion.
+- **Titles** lose what the slide already says: "| Calgary AB", "(Winnipeg)", "| Dec. 11-13".
 - **The drawing:** it uses Chrome, Brave, Edge or Chromium, whichever is on the computer (`CHROME=` picks one),
   so there's nothing to install.
 - **It only reads the database.** Listings change, so run it again on Thursday morning and check each pick's

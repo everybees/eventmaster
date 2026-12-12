@@ -1,10 +1,12 @@
 // Social posts (Instagram's sizes), drawn from the events in the database:
-//   npm run posts -- [--prod] [--cities winnipeg,lagos] [--weekend 2026-12-04] [--skip evt_…,evt_…] [--first-week] [--out posts]
+//   npm run posts -- [--prod] [--cities winnipeg,lagos] [--weekend 2026-12-04] [--skip evt_…,evt_…] [--week] [--first-week] [--out posts]
 //   npm run posts -- --og      redraws web/public/og.png, the picture in link previews when there's no event picture
 // The weekend is this week's (from Saturday on, next week's), or --weekend's.
 // For each city (all of them unless --cities): "This weekend in …", a carousel for Thursday (a cover, up to six picks,
-// an end slide), and "Tonight in …", a story for Friday. --first-week adds the brand's introductions for the other
-// days. Writes posts/<Monday>/: a folder per post (its slides, and caption.txt with the caption and alt text),
+// an end slide), and "Tonight in …", a story for Friday. --week adds "This week in …" for Monday (Monday to Sunday,
+// up to eight picks, two a day at most), --first-week the brand's introductions for the other days. Each pick's slide
+// shows the event's own picture (scripts/post-pictures.mts); one whose picture won't load gives way to the next best.
+// Writes posts/<Monday>/: a folder per post (its slides, and caption.txt with the caption and alt text),
 // plan.md (the week, day by day) and index.html (everything at a glance; open it in a browser).
 // It only reads the database. Listings change: run it again on Thursday morning, and check each pick's listing.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -16,9 +18,10 @@ import { clockText, dateBits, dayText, firstTime, priceLabel, rangeText } from "
 import { todayIn } from "../netlify/lib/models.mts";
 import { zonedTime } from "../netlify/lib/reminders.mts";
 import {
-  addDays, emojiFor, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, tonightCaption, tonightPicks, weekendAhead,
-  weekendCaption, weekendPicks,
+  addDays, emojiFor, firstDayFrom, hashtags, pickAlt, pickPlace, pickWhen, roundupCaption, tidyTitle, tonightCaption,
+  tonightPicks, weekendAhead, weekendPicks,
 } from "./post-picks.mts";
+import { pictureFor } from "./post-pictures.mts";
 import {
   artActions, artCities, artLookout, artSources, artStack, artSuggest, artSwipe, brandSlide, coverSlide, endSlide, esc,
   ogImage, pickSlide, STORY, tonightStory, type Slide,
@@ -83,11 +86,19 @@ try {
 
   const posts: Post[] = [];
   for (const city of cities) {
-    const events = await eventsFor(city, fri, sun);
-    const picks = weekendPicks(events, fri, sun, 6, skip);
     const tag = city.slug;
-    if (picks.length >= 3) posts.push(weekendPost(city, picks, fri, sun, day(3), local(city, day(3), "17:00"), `4-thu-weekend-${tag}`));
-    else console.warn(`${city.name}: only ${picks.length} picks for ${fri} to ${sun}, so no weekend post`);
+    if (flag("week")) {
+      const week = await eventsFor(city, monday, sun);
+      const { picks, pictures } = await pictured((s) => weekendPicks(week, monday, sun, 8, s, 2), skip);
+      if (picks.length >= 3) {
+        posts.push(roundupPost(city, picks, pictures, monday, sun, "This week", day(0), local(city, day(0), "17:00"), `1-mon-week-${tag}`));
+      } else console.warn(`${city.name}: only ${picks.length} picks for ${monday} to ${sun}, so no "This week" post`);
+    }
+    const events = await eventsFor(city, fri, sun);
+    const { picks, pictures } = await pictured((s) => weekendPicks(events, fri, sun, 6, s), skip);
+    if (picks.length >= 3) {
+      posts.push(roundupPost(city, picks, pictures, fri, sun, "This weekend", day(3), local(city, day(3), "17:00"), `4-thu-weekend-${tag}`));
+    } else console.warn(`${city.name}: only ${picks.length} picks for ${fri} to ${sun}, so no weekend post`);
     const tonight = tonightPicks(events, fri, 3, skip);
     if (tonight.length >= 2) posts.push(tonightPost(city, tonight, fri, local(city, fri, "16:00"), `5-fri-tonight-${tag}`));
     else console.warn(`${city.name}: only ${tonight.length} picks for Friday evening, so no "Tonight" story`);
@@ -118,44 +129,74 @@ try {
   await closeDb();
 }
 
-/** The city's events on at some point from Friday to Sunday, as the feed has them. */
-function eventsFor(city: CityInfo, fri: string, sun: string): Promise<ApiEvent[]> {
-  return weekendEvents(db, city, fri, sun);
+/** The city's events on at some point from one day to another, as the feed has them. */
+function eventsFor(city: CityInfo, from: string, to: string): Promise<ApiEvent[]> {
+  return weekendEvents(db, city, from, to);
 }
 
-/** A title short enough for a slide: whitespace tidied, cut at a word after 100 characters. */
-function shortTitle(t: string): string {
-  const s = t.replace(/\s+/g, " ").trim();
+/**
+ * `choose`'s picks, each with a picture that loads: one without one makes way for the next best (`choose` is asked
+ * again, leaving it out). If that would mean fewer picks, the picks as they come, with pictures where they have them.
+ */
+async function pictured(choose: (skip: Set<string>) => ApiEvent[], skip: Set<string>) {
+  const pictures = new Map<string, string>();
+  const without = new Set(skip);
+  const plain = choose(skip);
+  let picks = plain;
+  for (let round = 0; round < 10; round++) {
+    const loaded = await Promise.all(picks.map((e) => pictureFor(e)));
+    picks.forEach((e, i) => (loaded[i] ? pictures.set(e.id, loaded[i]!) : without.add(e.id)));
+    if (loaded.every(Boolean)) break;
+    picks = choose(without);
+  }
+  const all = picks.every((e) => pictures.has(e.id)) && picks.length >= plain.length;
+  return { picks: all ? picks : plain, pictures };
+}
+
+/** A title short enough for a slide: without the city and dates (tidyTitle), cut at a word after 100 characters. */
+function shortTitle(t: string, city: CityInfo): string {
+  const s = tidyTitle(t, city);
   return s.length <= 100 ? s : `${s.slice(0, 100).replace(/\s+\S*$/, "")}…`;
 }
 
-function weekendPost(city: CityInfo, picks: ApiEvent[], fri: string, sun: string, date: string, when: string, folder: string): Post {
+/** The price to show: only one in the city's own money. Another currency is rarely the organizer's: US dollars in
+ *  Canada are The Events Calendar's default for every listing (crawler/events.py drops it now; this covers listings
+ *  loaded before), and dollars or pounds on a Lagos listing are a ticket site's conversion ("18.10–273.51"), which
+ *  can disagree with the naira on the event's own poster. */
+function priceFor(e: ApiEvent, city: CityInfo): string | null {
+  return e.price.currency && e.price.currency !== city.currency ? null : priceLabel(e, city.currency);
+}
+
+/** "This weekend in …" or "This week in …": a cover, a slide a pick (with its picture, where it has one), an end. */
+function roundupPost(city: CityInfo, picks: ApiEvent[], pictures: Map<string, string>, from: string, to: string,
+  label: "This weekend" | "This week", date: string, when: string, folder: string): Post {
   const n = picks.length + 2;
-  const dates = rangeText(fri, sun, city.country);
+  const dates = rangeText(from, to, city.country);
   const slides = [
-    coverSlide({ kicker: "This weekend in", city: city.name, dates, swipe: `Swipe for ${picks.length} picks →`,
-      alt: `This weekend in ${city.name}, ${dates}: Meerkot's picks.` }),
+    coverSlide({ kicker: `${label} in`, city: city.name, dates, swipe: `Swipe for ${picks.length} picks →`,
+      alt: `${label} in ${city.name}, ${dates}: Meerkot's picks.` }),
     ...picks.map((e, i) => pickSlide({
-      category: e.category, title: shortTitle(e.title), when: pickWhen(e, fri, city.country), place: pickPlace(e),
-      price: priceLabel(e, city.currency), day: dateBits(firstDayFrom(e, fri)),
-    }, i + 2, n, pickAlt(e, fri, city.country))),
-    endSlide({ headline: "There’s more on Meerkot", lead: `Swipe through everything on in ${city.name} this weekend, and save what you like.`,
+      category: e.category, title: shortTitle(e.title, city), when: pickWhen(e, from, city.country), place: pickPlace(e),
+      price: priceFor(e, city), day: dateBits(firstDayFrom(e, from)), picture: pictures.get(e.id),
+    }, i + 2, n, pickAlt({ ...e, title: shortTitle(e.title, city) }, from, city.country))),
+    endSlide({ headline: "There’s more on Meerkot", lead: `Swipe through everything on in ${city.name} ${label.toLowerCase()}, and save what you like.`,
       cta: "Link in bio · free · no sign-up", i: n, n, alt: "There's more on Meerkot. Link in bio, free, no sign-up." }),
   ];
   return {
-    folder, day: date, title: `This weekend in ${city.name}`, kind: `Carousel, ${n} slides`, when, slides,
-    caption: weekendCaption(city, picks.map((e) => ({ ...e, title: shortTitle(e.title) })), fri, sun),
+    folder, day: date, title: `${label} in ${city.name}`, kind: `Carousel, ${n} slides`, when, slides,
+    caption: roundupCaption(city, picks.map((e) => ({ ...e, title: shortTitle(e.title, city) })), from, to, label),
     notes: [
       "Check each pick's listing before posting (times and venues change). Leave one out with --skip and run it again:",
-      ...picks.map((e) => `${emojiFor(e.category)} ${shortTitle(e.title)} (${e.id}): ${e.tickets?.url ?? e.url}`),
-      "Tag the venues and organizers that are on Instagram, in the photo and the caption: they often share it.",
+      ...picks.map((e) => `${emojiFor(e.category)} ${shortTitle(e.title, city)} (${e.id}): ${e.tickets?.url ?? e.url}`),
+      "The pictures are the organizers' own, from their listings: tag the venues and organizers that are on Instagram, "
+        + "in the photo and the caption. They often share it.",
     ],
   };
 }
 
 function tonightPost(city: CityInfo, picks: ApiEvent[], fri: string, when: string, folder: string): Post {
   const items = picks.map((e) => ({
-    category: e.category, title: shortTitle(e.title), place: pickPlace(e) || city.name,
+    category: e.category, title: shortTitle(e.title, city), place: pickPlace(e) || city.name,
     time: firstTime(e) ? clockText(firstTime(e)!) : null,
   }));
   return {
@@ -166,7 +207,7 @@ function tonightPost(city: CityInfo, picks: ApiEvent[], fri: string, when: strin
     notes: [
       "Add a Link sticker to the app over the empty space at the bottom, and tag the venues.",
       "Picks (check each listing):",
-      ...picks.map((e) => `${shortTitle(e.title)} (${e.id}): ${e.tickets?.url ?? e.url}`),
+      ...picks.map((e) => `${shortTitle(e.title, city)} (${e.id}): ${e.tickets?.url ?? e.url}`),
       `For your own reference, as text: ${tonightCaption(city, picks, fri).replace(/\n/g, " / ")}`,
     ],
   };

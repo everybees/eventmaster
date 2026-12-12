@@ -33,7 +33,9 @@ export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 /**
  * Shrinks each [data-fit="min px"] element's text until it fits its box (their CSS leaves room below the last line
  * for Fredoka's letters, which reach past its tight line height). Then scales each [data-art-h="px"] picture down
- * to the room left for it.
+ * to the room left for it. Then fits each [data-pic] box's photo: one close to the box's shape fills it; any other (a
+ * poster, a square) is shown whole on a blur of itself, as is one so small that filling would blur it (never more
+ * than 1.6 times its size).
  */
 const FIT = `window.fit = () => {
   for (const el of document.querySelectorAll("[data-fit]")) {
@@ -46,6 +48,15 @@ const FIT = `window.fit = () => {
   }
   for (const el of document.querySelectorAll("[data-art-h]")) {
     el.style.transform = "scale(" + Math.min(1, el.parentElement.clientHeight / Number(el.dataset.artH)) + ")";
+  }
+  for (const box of document.querySelectorAll("[data-pic]")) {
+    const img = box.querySelector("img.photo"), w = img.naturalWidth, h = img.naturalHeight;
+    const bw = box.clientWidth, bh = box.clientHeight;
+    if (!w || !h) { box.classList.add("blank"); continue; }
+    if (Math.abs(Math.log(w / h / (bw / bh))) < 0.3 && Math.max(bw / w, bh / h) <= 1.6) { img.classList.add("fill"); continue; }
+    const k = Math.min(bw / w, bh / h, 1.6);
+    img.style.width = w * k + "px";
+    img.style.height = h * k + "px";
   }
 };`;
 
@@ -115,9 +126,12 @@ export interface PickView {
   place: string;
   price: string | null;
   day: { wd: string; day: number; mon: string };
+  /** The event's own picture, as a data: URI (scripts/post-pictures.mts): on top of the card, when there is one. */
+  picture?: string | null;
 }
 
 export function pickSlide(v: PickView, i: number, n: number, alt: string): Slide {
+  if (v.picture) return pictureSlide(v, v.picture, i, n, alt);
   const s = styleOf(v.category);
   const shadow = s.fill === INK ? s.on : INK; // a dark card shadow vanishes on the espresso background
   const fact = (k: string, val: string) => `<div class="fact"><span class="k">${k}</span><span class="v">${esc(val)}</span></div>`;
@@ -146,6 +160,56 @@ export function pickSlide(v: PickView, i: number, n: number, alt: string): Slide
       ${fact("When", v.when)}
       ${v.place ? fact("Where", v.place) : ""}
       ${v.price ? fact("Price", v.price) : ""}
+    </div>
+  </div>
+  <p class="foot" style="color:${s.on}">Save it on Meerkot · link in bio</p>
+</div>`, POST, alt, s.fill);
+}
+
+/** A pick with its picture: the photo across the top of the card, the kind and the date stuck on it, and below,
+ *  what it is, when, where and how much. The photo gets the room the words leave (a long title shrinks to fit two
+ *  lines' height first). */
+function pictureSlide(v: PickView, picture: string, i: number, n: number, alt: string): Slide {
+  const s = styleOf(v.category);
+  const shadow = s.fill === INK ? s.on : INK;
+  const fact = (k: string, val: string) => `<div class="fact"><span class="k">${k}</span><span class="v">${esc(val)}</span></div>`;
+  return page(`<style>
+  .ev { position: relative; z-index: 2; flex: 1; min-height: 0; margin: 48px 0 40px; display: flex; flex-direction: column; overflow: hidden; }
+  .pic { position: relative; flex: 1; min-height: 420px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+    border-bottom: 7px solid var(--ink); border-radius: 45px 45px 0 0; background: ${s.fill}; }
+  .pic .blur { position: absolute; inset: -80px; width: calc(100% + 160px); height: calc(100% + 160px); object-fit: cover;
+    filter: blur(40px) saturate(1.2) brightness(0.8); }
+  .pic .photo { position: relative; display: block; max-width: none; }
+  .pic .photo.fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pic.blank img { display: none; }
+  .pic .pill { position: absolute; z-index: 2; left: 30px; top: 30px; box-shadow: 6px 6px 0 var(--ink); }
+  .badge { position: absolute; z-index: 2; right: 30px; top: 24px; display: flex; flex-direction: column; align-items: center; width: 170px;
+    padding: 16px 0 18px; background: var(--sticker); border: 6px solid var(--ink); border-radius: 28px; box-shadow: 7px 7px 0 var(--ink);
+    transform: rotate(4deg); font: 700 28px/1 "Inter Variable"; text-transform: uppercase; letter-spacing: 0.08em; }
+  .badge b { font: 700 92px/1 "Fredoka Variable"; letter-spacing: 0; margin: 6px 0 4px; }
+  .body { flex-shrink: 0; display: flex; flex-direction: column; padding: 36px 52px 44px; }
+  .title { max-height: 180px; margin-bottom: 28px; font-size: 84px; overflow: hidden; overflow-wrap: anywhere; }
+  .facts { border-top: 4px solid var(--divider); padding-top: 28px; display: grid; gap: 16px; }
+  .fact { display: grid; grid-template-columns: 130px 1fr; align-items: baseline; gap: 16px; }
+  .k { font: 700 25px/1.2 "Inter Variable"; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
+  .v { font: 600 36px/1.25 "Inter Variable"; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+</style>
+<div class="slide">
+  ${top(i, n, s.on)}
+  <div class="card ev" style="box-shadow:16px 16px 0 ${shadow}">
+    <div class="pic" data-pic>
+      <img class="blur" src="${picture}" alt="">
+      <img class="photo" src="${picture}" alt="">
+      <span class="pill" style="background:${s.fill};color:${s.on}">${esc(s.short)}</span>
+      <div class="badge"><span>${v.day.wd}</span><b>${v.day.day}</b><span>${v.day.mon}</span></div>
+    </div>
+    <div class="body">
+      <h2 class="display title" data-fit="44">${esc(v.title)}</h2>
+      <div class="facts">
+        ${fact("When", v.when)}
+        ${v.place ? fact("Where", v.place) : ""}
+        ${v.price ? fact("Price", v.price) : ""}
+      </div>
     </div>
   </div>
   <p class="foot" style="color:${s.on}">Save it on Meerkot · link in bio</p>

@@ -46,6 +46,15 @@ const ONLINE = /^(online|virtual|zoom|webinar)\b/i;
 const NOT_OUT = new RegExp(String.raw`\b(agm|alumni|reunion|members|convention|conference|summit|seminar|training|webinar|masterclass|`
   + String.raw`bootcamp|networking|info session|property|real estate|realty|investment|investors?|recruitment|job fair|sales exhibition)\b`, "i");
 
+/** Staff parties, AGMs and reunions: festive, listed, but not for the public ("2026 Pembina Holiday Party",
+ *  "Jacobs 2026 Holiday Social": a year and a holiday party, and nothing else, is a company's). */
+const PRIVATE = /\b(staff|employees?|office|corporate|members only|annual general meeting|agm|alumni|reunion)\b|\b(group|company|team) (christmas|holiday) (party|lunch|dinner)\b|^(?:[^\s|]+\s+){0,3}\d{4}\s+[^|]*\b(holiday|christmas)\s+(party|lunch|social|mixer)\s*$/i;
+/** Selling something, not an outing: a season ticket's deposit is "on" the day it's due. */
+const SELLING = /\bseason tickets?\b|\bticket deposit\b|\bmemberships?\b|\bgift cards?\b/i;
+const AT_HOME = /^(my|our) (house|home|place)\.?$/i;
+/** Whether anyone who sees the post (or reads the article) could go: not a staff party, a sale, or someone's house. */
+export const forThePublic = (e: ApiEvent) => !PRIVATE.test(e.title) && !SELLING.test(e.title) && !AT_HOME.test(e.venue.name.trim());
+
 /** How good a pick it is: what people liked (popularity), what it is, and whether the listing says when and where.
  *  Below 0 isn't a pick at all: a weekend with too few good ones gets fewer picks, or no post. */
 export function score(e: ApiEvent, from: string): number {
@@ -58,6 +67,7 @@ export function score(e: ApiEvent, from: string): number {
   if (e.tags.includes("holiday")) s += 6;
   if (ONLINE.test(placeName(e)) || ONLINE.test(e.title)) s -= 100;
   if (NOT_OUT.test(e.title)) s -= 40;
+  if (!forThePublic(e)) s -= 100;
   return s;
 }
 
@@ -65,10 +75,12 @@ export function score(e: ApiEvent, from: string): number {
 export const titleKey = (e: ApiEvent) => e.title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
 
 /**
- * Up to `n` picks for a weekend, `from` to `to`: the best of each kind first, a second of a kind only if there's
- * room, one film at most, nothing online, members-only or selling something. In the order they happen. `skip`: event IDs left out by hand.
+ * Up to `n` picks for a weekend (or a week), `from` to `to`: the best of each kind first, a second of a kind only if
+ * there's room, one film at most, nothing online, members-only or selling something, and at most `perDay` one-day
+ * events on any one day (a week's picks spread out, rather than all landing on Saturday; a market on all weekend or a
+ * film doesn't crowd its first day). In the order they happen. `skip`: event IDs left out by hand.
  */
-export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6, skip: Set<string> = new Set()): ApiEvent[] {
+export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6, skip: Set<string> = new Set(), perDay = n): ApiEvent[] {
   const ranked = events
     .filter((e) => onBetween(e, from, to) && !skip.has(e.id))
     .map((e) => ({ e, s: score(e, from) }))
@@ -82,6 +94,8 @@ export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6
       if (picked.length >= n) break;
       if (titles.has(titleKey(e)) || (kinds.get(categoryOf(e.category)) ?? 0) >= perKind) continue;
       if (e.showtimes.length && picked.some((p) => p.showtimes.length)) continue;
+      const day = oneDayIn(e, from, to);
+      if (day && picked.filter((p) => oneDayIn(p, from, to) === day).length >= perDay) continue;
       picked.push(e);
       titles.add(titleKey(e));
       kinds.set(categoryOf(e.category), (kinds.get(categoryOf(e.category)) ?? 0) + 1);
@@ -89,6 +103,13 @@ export function weekendPicks(events: ApiEvent[], from: string, to: string, n = 6
   }
   return picked.sort((a, b) => order(a, from).localeCompare(order(b, from)));
 }
+
+/** The day it's on, if it's on just one day from `from` to `to`: not a film, nor a run. */
+const oneDayIn = (e: ApiEvent, from: string, to: string) => {
+  if (e.showtimes.length) return null;
+  const first = startDay(e) < from ? from : startDay(e);
+  return first === (endDay(e) > to ? to : endDay(e)) ? first : null;
+};
 
 const order = (e: ApiEvent, from: string) => `${firstDayFrom(e, from)}T${firstTime(e) ?? "99"}|${e.id}`;
 
@@ -110,6 +131,26 @@ export function tonightPicks(events: ApiEvent[], day: string, n = 4, skip: Set<s
   const picked = new Map<string, ApiEvent>(); // by title, so one listed twice is one pick
   for (const { e } of ranked) if (picked.size < n && !picked.has(titleKey(e))) picked.set(titleKey(e), e);
   return [...picked.values()].sort((a, b) => (firstTime(a) ?? "99").localeCompare(firstTime(b) ?? "99"));
+}
+
+const MONTH = String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?`;
+/** "Saturday, DECEMBER 12 @ 6 pm - " before a title. */
+const LEADING_DATE = new RegExp(String.raw`^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?${MONTH}\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?`
+  + String.raw`(?:\s*@\s*\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)?\s*[-–—:|]\s+`, "i");
+/** " | Dec. 11-13" after one. */
+const TRAILING_DATES = new RegExp(String.raw`\s*[-–—|]\s*${MONTH}\s*\d{1,2}(?:st|nd|rd|th)?(?:\s*[-–]\s*\d{1,2})?\s*$`, "i");
+const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A title without what the slide says already: the city ("… | Calgary AB", "… (Winnipeg)") and the dates
+ *  ("Saturday, DECEMBER 12 @ 6 pm - …", "… | Dec. 11-13"). Whitespace tidied. */
+export function tidyTitle(title: string, city: Pick<CityInfo, "name" | "region">): string {
+  const place = reEscape(city.name) + (city.region ? String.raw`(?:,?\s*${reEscape(city.region)})?` : "");
+  const tidy = title.replace(/\s+/g, " ").trim()
+    .replace(LEADING_DATE, "")
+    .replace(new RegExp(String.raw`\s*(?:[-–—|]\s*(?:in\s+)?${place}|\(${place}\))\s*$`, "i"), "")
+    .replace(TRAILING_DATES, "")
+    .trim();
+  return tidy.length >= 3 ? tidy : title.replace(/\s+/g, " ").trim();
 }
 
 /** "Sat, Dec 5 · 7 PM" for a pick, from the first day it's on that weekend. */
@@ -149,13 +190,19 @@ export function hashtags(city: Pick<CityInfo, "slug" | "name">): string[] {
 
 const LINK = "Swipe through the rest on Meerkot: link in bio. Free, no sign-up.";
 
-export function weekendCaption(city: CityInfo, picks: ApiEvent[], fri: string, sun: string): string {
-  const lines = picks.map((e) => `${emojiFor(e.category)} ${e.title}\n${pickWhen(e, fri, city.country)} · ${pickPlace(e)}`);
+export const weekendCaption = (city: CityInfo, picks: ApiEvent[], fri: string, sun: string) =>
+  roundupCaption(city, picks, fri, sun, "This weekend");
+
+/** "This weekend in …" or "This week in …": each pick, when and where, then the link and the city's tags (a week's
+ *  without #…Weekend). */
+export function roundupCaption(city: CityInfo, picks: ApiEvent[], from: string, to: string, label: "This weekend" | "This week"): string {
+  const lines = picks.map((e) => `${emojiFor(e.category)} ${e.title}\n${pickWhen(e, from, city.country)} · ${pickPlace(e)}`);
+  const tags = hashtags(city).filter((t) => label === "This weekend" || !t.endsWith("Weekend"));
   return [
-    `This weekend in ${city.name}, ${rangeText(fri, sun, city.country)} 👀 Here’s what we spotted:`,
+    `${label} in ${city.name}, ${rangeText(from, to, city.country)} 👀 Here’s what we spotted:`,
     ...lines,
     `There’s lots more on in ${city.name}. ${LINK}`,
-    hashtags(city).join(" "),
+    tags.join(" "),
   ].join("\n\n");
 }
 
