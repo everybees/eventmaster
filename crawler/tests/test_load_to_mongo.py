@@ -127,11 +127,26 @@ class Sources(unittest.TestCase):
     def test_prices_keep_their_currency(self):
         ev = {"@type": "Event", "name": "Afrobeats Night", "startDate": "2026-12-20",
               "offers": {"@type": "AggregateOffer", "lowPrice": "25", "priceCurrency": "USD"}}
+        country, E.CITY_COUNTRY = E.CITY_COUNTRY, "NG"  # Lagos: a US-dollar ticket (Canada's are below)
+        self.addCleanup(setattr, E, "CITY_COUNTRY", country)
         e = E.norm_ld(ev, "AllEvents")
         self.assertEqual((e["price"], e["currency"]), ("25", "USD"))
         (sel,) = select(dict(raw("Afrobeats Night", "2026-12-20"), price="25", currency="USD"))
         self.assertEqual(L.to_doc(sel)["price"], {"text": "25", "free": False, "currency": "USD"})
         self.assertEqual(E.norm_ld(dict(ev, offers={"price": "5000", "priceCurrency": "naira"}), "x")["currency"], "")
+
+    def test_in_canada_a_usd_price_is_the_events_calendar_s_default(self):
+        ev = {"@type": "Event", "name": "JP Hoe Hoe Hoe Holiday Show", "startDate": "2026-12-11",
+              "offers": {"@type": "Offer", "price": "42.50", "priceCurrency": "USD"}}
+        country = E.CITY_COUNTRY
+        try:
+            E.CITY_COUNTRY = "CA"
+            self.assertEqual((E.norm_ld(ev, "Downtown Winnipeg BIZ")["price"], E.norm_ld(ev, "x")["currency"]), ("42.50", ""))
+            self.assertEqual(E.norm_ld(dict(ev, offers={"price": "40", "priceCurrency": "CAD"}), "x")["currency"], "CAD")
+            E.CITY_COUNTRY = "NG"
+            self.assertEqual(E.norm_ld(ev, "x")["currency"], "USD", "in Lagos, a US-dollar ticket is common")
+        finally:
+            E.CITY_COUNTRY = country
 
 
 ABEOKUTA = {"_id": "abeokuta-ng", "placeId": 2352947, "name": "Abeokuta", "ascii": "Abeokuta", "region": "Ogun State",

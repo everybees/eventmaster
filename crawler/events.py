@@ -175,6 +175,12 @@ def norm_ld(ev, source):
             price = f"{lo}" + (f"–{hi}" if hi and hi != lo else "")
             if str(lo) in ("0", "0.0", "0.00") and not hi:
                 price = "Free"
+    currency = currency if re.fullmatch(r"[A-Z]{3}", str(currency)) else ""
+    # WordPress's The Events Calendar marks every price USD unless its site says otherwise (Downtown Winnipeg BIZ's
+    # "$42.50"): in Canada, a price marked USD is that default far more often than a real US-dollar ticket, so its
+    # currency is left unknown, and the city's applies
+    if currency == "USD" and CITY_COUNTRY == "CA":
+        currency = ""
     free_flag = ev.get("isAccessibleForFree")
     if free_flag in (True, "true", "True", "https://schema.org/True"):
         price = price or "Free"
@@ -187,7 +193,7 @@ def norm_ld(ev, source):
         "venue": clean(venue),
         "address": clean(addr),
         "price": price,
-        "currency": currency if re.fullmatch(r"[A-Z]{3}", str(currency)) else "",
+        "currency": currency,
         "url": first(ev.get("url")) or "",
         "source": source,
         "description": clean(ev.get("description")),
