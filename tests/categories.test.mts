@@ -1,4 +1,4 @@
-// The categories (shared/categories.json), the app's filters and the In cinemas sheet's helpers (web/src/feed.ts).
+// The categories (shared/categories.json), the app's filters and the Movies stack's helpers (web/src/feed.ts).
 // No database: npm test
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -7,7 +7,7 @@ import type { ApiEvent } from "../shared/types.ts";
 import type { SwipeStore } from "../web/src/store.ts";
 import { styleFor } from "../web/src/categories.ts";
 import {
-  countByCategory, filmStack, forKids, forStack, inCategory, inCinemas, inFilters, NO_FILTERS, ratingOf, runtimeOf, weekOf,
+  countByCategory, filmStack, forKids, forStack, inCategory, inCinemas, inFilters, movieStack, NO_FILTERS, ratingOf, runtimeOf, weekOf,
 } from "../web/src/feed.ts";
 
 let n = 0;
@@ -86,7 +86,7 @@ describe("in cinemas", () => {
     assert.deepEqual(forStack([over, filmNight]), [filmNight], "a cinema's film with no showings left isn't a card either");
   });
 
-  test("films are cards in a stack of their own: new ones first, then the most cinemas; later ones at the back", () => {
+  test("films are cards under Movies: new ones first, then the most cinemas; later ones at the back", () => {
     const store = (states: SwipeStore["states"] = {}): SwipeStore =>
       ({ states, laterAt: {}, saved: {}, history: [], going: {}, answers: {}, ratings: {} });
     const filmNight = ev({ title: "Dinner and a Movie: Elf", category: "Movies" });
@@ -96,5 +96,8 @@ describe("in cinemas", () => {
       ["Hexed", "The Met Opera", "Violent Night 2"]);
     assert.deepEqual(filmStack(all, store({ [hexed.id]: "saved" }), NO_FILTERS).map((f) => f.title), ["Violent Night 2", "The Met Opera"]);
     assert.deepEqual(filmStack(all, store(), { who: "kids", festive: false }).map((f) => f.title), ["Hexed"], "for kids: rated G or PG");
+    const films = filmStack(all, store(), NO_FILTERS);
+    assert.deepEqual(movieStack(films, forStack([...all, ev({ title: "Jazz night", category: "Music" })])).map((f) => f.title),
+      ["Violent Night 2", "Hexed", "The Met Opera", "Dinner and a Movie: Elf"], "the Movies chip: films in cinemas, then film nights");
   });
 });
