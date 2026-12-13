@@ -180,7 +180,7 @@ To make a requested city permanent (cinemas, local sources, venue rules), add it
 | Category | What's in it |
 |---|---|
 | Music | concerts, choirs, DJs headlining, tribute acts |
-| Movies | screenings, film nights, festivals, premieres (films in cinemas have their own sheet) |
+| Movies | screenings, film nights, festivals, premieres (films in cinemas have their own chip, In cinemas) |
 | Stage | theatre, comedy, dance, drag, opera, kids' shows |
 | Culture | museums, galleries, lights, tours, talks, classes and workshops |
 | Community | meetups, trivia, causes, faith, networking, conferences |
@@ -191,12 +191,12 @@ To make a requested city permanent (cinemas, local sources, venue rules), add it
 
 - **Not categories, but filters across them all** (the app's first row of chips): Price, For kids (the `family`
   tag), 18+ (`adults`), and Festive (`holiday`) while there are festive events.
-- **Films in cinemas** (rows with showtimes, from CinemaClock, Silverbird and Filmhouse) are cards under Movies,
-  ahead of its film nights and screenings, and not in All (a city's 40 films would bury everything else): new ones
-  first ("1st week" in the cinema's listing), then the most widely shown. The Movies chip counts both. For kids:
-  rated G or PG. Another site's listing of one of those films stays out of the other stacks.
+- **Films in cinemas** (rows with showtimes, from CinemaClock, Silverbird and Filmhouse) are cards in a stack of
+  their own, behind the "In cinemas" chip beside All, not in All (a city's 40 films would bury everything else):
+  new ones first ("1st week" in the cinema's listing), then the most widely shown. For kids: rated G or PG. Another
+  site's listing of one of those films stays out of the other stacks.
 - **One row of chips:** Filters (folded; it opens a row with Price, For kids, 18+ and Festive while they're chosen,
-  and says what's on when folded: "For kids", "Filters · 2"), All, then the categories.
+  and says what's on when folded: "For kids", "Filters · 2"), All, In cinemas, then the categories.
 - **"Other"** is only the keyword rules' fallback when Claude isn't there to decide; it has no chip.
 - **The old categories** (until December 2026: Music & Concerts, Family & Kids, Professional & Learning…) are mapped
   to today's wherever they turn up: events stored before, saved copies on phones, taps in the stats, blog articles'

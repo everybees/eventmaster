@@ -50,7 +50,7 @@ export function countByCategory(events: ApiEvent[]): Map<string, number> {
 const CINEMA_SOURCES = /^(CinemaClock|Silverbird|Filmhouse)\b/;
 
 /** A film in cinemas: it has showtimes, or it's from a cinema's listings (the feed sends one whose showings have all
- *  passed with none). Films are cards under Movies, not in All. */
+ *  passed with none). Films have their own chip, In cinemas, not All. */
 export const inCinemas = (e: ApiEvent) => e.showtimes.length > 0 || CINEMA_SOURCES.test(e.source);
 
 const titleKey = (title: string) => title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -88,6 +88,9 @@ export const runtimeOf = (e: ApiEvent) => RUNTIME_RE.exec(e.description)?.[1].re
 /** Rated for children: G or PG (Canada's and Nigeria's ratings), or listed for families. */
 export const forKids = (e: ApiEvent) => e.tags.includes("family") || /^(G|PG)$/.test(ratingOf(e) ?? "");
 
+/** The films' own chip, beside All: films in cinemas are cards too, in a stack of their own (not in All, where a
+ *  city's 40 films would bury everything else). */
+export const CINEMAS = "In cinemas";
 
 /** The films still to decide on, with showings to come: new ones first ("1st week"), then the most widely shown;
  *  ones sent to later at the back. For kids: rated G or PG; 18+ and festive as for any event. */
@@ -101,10 +104,6 @@ export function filmStack(events: ApiEvent[], store: SwipeStore, f: Filters): Ap
     || a.title.localeCompare(b.title);
   return [...films.filter((e) => !later(e)).sort(rank), ...films.filter(later)];
 }
-
-/** The Movies chip's stack: the films in cinemas first (`films`, in filmStack's order), then the film nights and
- *  screenings among `others`. Films in cinemas are only here: in All, a city's 40 films would bury everything else. */
-export const movieStack = (films: ApiEvent[], others: ApiEvent[]): ApiEvent[] => [...films, ...inCategory(others, "Movies")];
 
 /** The price filter: everything, or only events whose listing says they're free or paid. Most listings don't say,
  *  so those only show under "any". */

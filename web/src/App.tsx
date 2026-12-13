@@ -22,7 +22,7 @@ import { linkIn, SuggestSheet } from "./components/Suggest.tsx";
 import { resetDeviceId } from "./device.ts";
 import { dateParts } from "./format.ts";
 import {
-  ALL, countByCategory, filmStack, forStack, inCategory, inCinemas, inFilters, inPrice, movieStack, NO_FILTERS, PRICE_LABEL, PRICES, remaining,
+  ALL, CINEMAS, countByCategory, filmStack, forStack, inCategory, inCinemas, inFilters, inPrice, NO_FILTERS, PRICE_LABEL, PRICES, remaining,
   upcoming, wentBy, type Filters, type Price, type Who,
 } from "./feed.ts";
 import { dismissInstall, installDismissed, promptInstall, useInstallWay } from "./install.ts";
@@ -132,7 +132,7 @@ export function App() {
     setCategory(ALL);
   }
 
-  // films in cinemas are only under Movies; the stack is everything else, through the filters, price and category
+  // films in cinemas have their own chip; the stack is everything else, through the filters, price and category
   const queue = useMemo(() => forStack(remaining(events ?? [], store)), [events, store]);
   const filtered = useMemo(() => inFilters(queue, filters), [queue, filters]);
   const priced = useMemo(() => inPrice(filtered, price), [filtered, price]);
@@ -143,18 +143,14 @@ export function App() {
     adults: inFilters(queue, { ...filters, who: "adults" }).length,
     festive: inFilters(queue, { ...filters, festive: true }).length,
   }), [queue, filters]);
-  // films in cinemas: cards under Movies, ahead of its film nights and screenings
+  // films in cinemas: cards in a stack of their own, behind the In cinemas chip
   const films = useMemo(() => inPrice(filmStack(events ?? [], store, filters), price), [events, store, filters, price]);
-  const counts = useMemo(() => {
-    const byCategory = countByCategory(priced);
-    if (films.length) byCategory.set("Movies", (byCategory.get("Movies") ?? 0) + films.length);
-    return byCategory;
-  }, [priced, films]);
+  const counts = useMemo(() => countByCategory(priced), [priced]);
   const toggleWho = (who: Exclude<Who, "all">) => setFilters((f) => ({ ...f, who: f.who === who ? "all" : who }));
   // what's filtering, for the folded Filters chip: "For kids", or "Filters · 2"
   const activeFilters = [price !== "any" && PRICE_LABEL[price], filters.who === "kids" && "For kids",
     filters.who === "adults" && "18+", filters.festive && "Festive"].filter((x): x is string => Boolean(x));
-  const visible = useMemo(() => (category === "Movies" ? movieStack(films, priced) : inCategory(priced, category)), [films, priced, category]);
+  const visible = useMemo(() => (category === CINEMAS ? films : inCategory(priced, category)), [films, priced, category]);
   const top = visible[0];
   // the saved copy, refreshed from the feed while the event is in it (new times, prices, ticket links)
   const savedEvents = useMemo(() => {
@@ -228,7 +224,7 @@ export function App() {
     if (!step) return;
     dispatch({ type: "undo" });
     track("undo", step.event.id, { restoredState: step.prev });
-    if (inCinemas(step.event)) setCategory("Movies"); // the card that comes back is in its stack
+    if (inCinemas(step.event)) setCategory(CINEMAS); // the card that comes back is in its stack
     else if (category !== ALL && categoryOf(step.event.category) !== category) setCategory(categoryOf(step.event.category));
     if (!inFilters([step.event], filters).length) setFilters(NO_FILTERS); // so the card that comes back is in sight
     say(`Undone: ${step.event.title}`);
@@ -368,7 +364,8 @@ export function App() {
     prompt = <InstallPrompt way={installWay} onYes={() => void install(true)} onNo={() => void install(false)} />;
   }
 
-  const chips = [ALL, ...CATEGORY_ORDER.filter((c) => counts.get(c) || c === category)];
+  const chips = [ALL, ...(films.length || category === CINEMAS ? [CINEMAS] : []),
+    ...CATEGORY_ORDER.filter((c) => counts.get(c) || c === category)];
   const noCards = !top;
   let body: ReactNode;
   if (!city) {
@@ -421,9 +418,8 @@ export function App() {
                     {city ? cityName(city) : "Pick a city"} <IconChevronDown size={22} weight={2.5} />
                   </button>
                 </h1>
-                <p className="subtitle">{!city ? "" : !events ? "Loading…" : category === "Movies" && films.length
-                  ? `In cinemas · ${films.length} ${films.length === 1 ? "film" : "films"}${visible.length > films.length
-                    ? ` · ${visible.length - films.length} more ${visible.length - films.length === 1 ? "screening" : "screenings"}` : ""}`
+                <p className="subtitle">{!city ? "" : !events ? "Loading…" : category === CINEMAS
+                  ? `In cinemas · ${films.length} ${films.length === 1 ? "film" : "films"} to see`
                   : `This month · ${priced.length} ${
                     price !== "any" ? price : filters.who === "kids" ? "for kids" : filters.who === "adults" ? "18+" : "events"} to go`}</p>
               </div>
@@ -452,7 +448,11 @@ export function App() {
               <IconChevronDown size={16} />
             </button>
             <span className="chip-divider" aria-hidden="true" />
-            {chips.map((c) => (
+            {chips.map((c) => c === CINEMAS ? (
+              <button type="button" key={c} className="chip cinema-chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
+                <CategoryIcon category="Movies" />In cinemas<span className="count">{films.length}</span>
+              </button>
+            ) : (
               <button type="button" key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
                 <CategoryIcon category={c} />
                 {c === ALL ? "All" : styleFor(c).short}
@@ -616,7 +616,7 @@ function EmptyState({
   else if (onRestart) note = "Start over to see the events you passed again.";
   else if (hasSaved) note = "Your saved events are in the Saved tab.";
   let heading = category === ALL ? "You’re all caught up"
-    : category === "Movies" ? "That’s every film" : `No more ${styleFor(category).short} events`;
+    : category === CINEMAS ? "That’s every film in cinemas" : `No more ${styleFor(category).short} events`;
   if (price !== "any") heading = noneListed ? `No ${price} events listed` : `That’s all the ${price} ones`;
   else if (filtered) heading = "That’s all for these filters";
   return (
