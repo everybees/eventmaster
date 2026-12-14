@@ -131,8 +131,17 @@ describe("the built blog", () => {
     assert.equal(canonical("blog/winnipeg/weekend-2026-12-04.html"), `${SITE}/blog/winnipeg/this-weekend`);
     assert.equal(canonical("blog/winnipeg/weekend-2026-11-27.html"), `${SITE}/blog/winnipeg/weekend-2026-11-27`);
     const sitemap = String(files.get("sitemap.xml"));
-    for (const u of ["/", "/blog", "/blog/winnipeg", "/blog/winnipeg/this-weekend", "/blog/winnipeg/weekend-2026-11-27", "/blog/winnipeg/christmas-markets"]) {
+    for (const u of ["/", "/blog/", "/blog/winnipeg/", "/blog/winnipeg/this-weekend", "/blog/winnipeg/weekend-2026-11-27", "/blog/winnipeg/christmas-markets"]) {
       assert.ok(sitemap.includes(`<loc>${SITE}${u}</loc>`), u);
+    }
+    // the front page and a city's are folders, which Netlify serves at the address with a slash (it redirects the
+    // other): their canonicals, the sitemap and every link use the slash, so search engines don't land on a redirect
+    assert.equal(canonical("blog/index.html"), `${SITE}/blog/`);
+    assert.equal(canonical("blog/winnipeg/index.html"), `${SITE}/blog/winnipeg/`);
+    for (const [f, body] of files) {
+      if (!f.endsWith(".html") && !f.endsWith(".xml")) continue;
+      const bare = String(body).match(/(?:href="|<loc>|<link>|"item":"|"url":")(?:https?:\/\/[^/"<]+)?\/blog(?:\/[a-z-]+)?(?=["<])/g);
+      assert.equal(bare, null, `${f} sends readers to a redirect`);
     }
     assert.ok(!sitemap.includes("weekend-2026-12-04"), "the newest is listed at its permanent address only");
     assert.match(String(files.get("robots.txt")), new RegExp(`Disallow: /api/\\n\\nSitemap: ${SITE}/sitemap.xml`));

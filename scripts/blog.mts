@@ -77,6 +77,11 @@ export function cityName(slug: string): string {
 }
 const cityCountry = (slug: string) => (cities as Record<string, { country: string }>)[slug]?.country ?? OTHER_CITIES[slug]?.country ?? "";
 const cityPath = (slug: string) => CITY_PATHS[slug] ?? slug;
+/** The blog's front page and a city's page are folders (blog/index.html, blog/winnipeg/index.html), which Netlify
+ *  serves at the address with a slash: "/blog/winnipeg" redirects to "/blog/winnipeg/". Links, canonicals and the
+ *  sitemap use the slash, so search engines and readers land on the page, not on a redirect. */
+const BLOG_HOME = "/blog/";
+const cityHome = (slug: string) => `/blog/${cityPath(slug)}/`;
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** A heading's text, escaped, with "4–6" kept on one line (word joiners around the dash). */
@@ -396,15 +401,15 @@ ${m.jsonld ? `<script type="application/ld+json">${JSON.stringify(m.jsonld).repl
 <body>
 ${banner}
 <header class="top"><div class="wrap">
-  <a class="logo" href="${section === "Blog" ? "/blog" : "/about"}"><img src="/icons/icon.svg" alt="" width="40" height="40"><span>Meerkot</span><span class="sub">${section}</span></a>
+  <a class="logo" href="${section === "Blog" ? BLOG_HOME : "/about"}"><img src="/icons/icon.svg" alt="" width="40" height="40"><span>Meerkot</span><span class="sub">${section}</span></a>
   <nav class="nav" aria-label="Main">
-    <a href="/blog"${section === "Blog" ? ' aria-current="page"' : ""}>Blog</a>
+    <a href="${BLOG_HOME}"${section === "Blog" ? ' aria-current="page"' : ""}>Blog</a>
     <a href="/about"${section === "About" ? ' aria-current="page"' : ""}>About</a>
     <a class="btn primary" href="${swipeHref(m.city, section === "About" ? "about" : "blog")}">Start swiping</a>
   </nav>
 </div></header>
 ${main}
-<footer class="foot"><div class="wrap">Meerkot: what’s on in your city, one swipe at a time. <a href="/blog">Blog</a> · <a href="/about">About</a> · <a href="/blog/rss.xml">RSS</a> · <a href="/privacy">Privacy</a></div></footer>
+<footer class="foot"><div class="wrap">Meerkot: what’s on in your city, one swipe at a time. <a href="${BLOG_HOME}">Blog</a> · <a href="/about">About</a> · <a href="/blog/rss.xml">RSS</a> · <a href="/privacy">Privacy</a></div></footer>
 </body>
 </html>
 `;
@@ -427,7 +432,7 @@ function articlePage(o: BlogOptions, p: Post, posts: Post[], latest: Map<string,
   const path = canonical(p, latest);
   const article = renderArticle(p);
   const main = `<main class="wrap article">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog">Blog</a> › <a href="/blog/${cityPath(p.city)}">${esc(name)}</a></nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="${BLOG_HOME}">Blog</a> › <a href="${cityHome(p.city)}">${esc(name)}</a></nav>
   <p class="kicker">${esc(name)} · ${esc(label(p))}</p>
   <h1>${heading(p.title)}</h1>
   ${p.dek ? `<p class="dek">${esc(p.dek)}</p>` : ""}
@@ -449,8 +454,8 @@ function articlePage(o: BlogOptions, p: Post, posts: Post[], latest: Map<string,
     },
     {
       "@type": "BreadcrumbList", itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Blog", item: `${o.site}/blog` },
-        { "@type": "ListItem", position: 2, name, item: `${o.site}/blog/${cityPath(p.city)}` },
+        { "@type": "ListItem", position: 1, name: "Blog", item: `${o.site}${BLOG_HOME}` },
+        { "@type": "ListItem", position: 2, name, item: `${o.site}${cityHome(p.city)}` },
         { "@type": "ListItem", position: 3, name: p.title, item: url },
       ],
     },
@@ -484,7 +489,7 @@ function indexPage(o: BlogOptions, posts: Post[], latest: Map<string, Post>): st
       <a class="btn primary big hero-cta" href="${swipeHref()}">See what’s on near you</a></div>
     <img class="hero-mascot" src="/icons/mascot.svg" alt="">
   </section>
-  ${cityList.length ? `<nav class="chips" aria-label="Cities">${cityList.map((c) => `<a class="chip" href="/blog/${cityPath(c)}">${esc(cityName(c))}</a>`).join("")}</nav>` : ""}
+  ${cityList.length ? `<nav class="chips" aria-label="Cities">${cityList.map((c) => `<a class="chip" href="${cityHome(c)}">${esc(cityName(c))}</a>`).join("")}</nav>` : ""}
   ${featured ? teaser(featured, latest, true) : `<p class="empty">No articles yet.</p>`}
   ${weekends.length ? `<section aria-labelledby="weekends"><h2 id="weekends">This weekend in other cities</h2><div class="grid">${weekends.map((p) => teaser(p, latest)).join("")}</div></section>` : ""}
   ${topicShelves(rest, latest)}
@@ -492,9 +497,9 @@ function indexPage(o: BlogOptions, posts: Post[], latest: Map<string, Post>): st
   ${swipeBox()}
 </main>`;
   return page(o, {
-    title: "The Meerkot blog: what’s on, city by city", path: "/blog", type: "website",
+    title: "The Meerkot blog: what’s on, city by city", path: BLOG_HOME, type: "website",
     description: "Weekend picks and guides for the cities on Meerkot, the app that shows what’s on in your city, one swipe at a time.",
-    jsonld: { "@context": "https://schema.org", "@type": "Blog", name: "The Meerkot blog", url: `${o.site}/blog`,
+    jsonld: { "@context": "https://schema.org", "@type": "Blog", name: "The Meerkot blog", url: `${o.site}${BLOG_HOME}`,
       publisher: { "@type": "Organization", name: "Meerkot", url: `${o.site}/` } },
   }, main);
 }
@@ -506,7 +511,7 @@ function cityPage(o: BlogOptions, city: string, posts: Post[], latest: Map<strin
   const guides = mine.filter((p) => p.kind === "guide");
   const past = mine.filter((p) => p.kind === "weekend" && p !== now);
   const main = `<main class="wrap">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog">Blog</a> › ${esc(name)}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="${BLOG_HOME}">Blog</a> › ${esc(name)}</nav>
   <section class="hero"><div><h1>${esc(name)}</h1><p>What’s on in ${esc(name)}: weekend picks and guides.</p></div></section>
   ${now ? teaser(now, latest, true) : ""}
   ${guides.length ? `<section aria-labelledby="guides"><h2 id="guides">Guides</h2><div class="grid">${guides.map((p) => teaser(p, latest)).join("")}</div></section>` : ""}
@@ -514,7 +519,7 @@ function cityPage(o: BlogOptions, city: string, posts: Post[], latest: Map<strin
   ${swipeBox(city)}
 </main>`;
   return page(o, {
-    title: `${name} · The Meerkot blog`, path: `/blog/${cityPath(city)}`, type: "website", city,
+    title: `${name} · The Meerkot blog`, path: cityHome(city), type: "website", city,
     description: `Things to do in ${name}: weekend picks and guides from Meerkot.`,
   }, main);
 }
@@ -606,8 +611,8 @@ function aboutPage(o: BlogOptions, about: About): string {
 }
 
 function sitemap(o: BlogOptions, posts: Post[], latest: Map<string, Post>): string {
-  const urls: [string, string?][] = [["/"], ["/about"], ["/blog", posts[0]?.date]];
-  for (const c of new Set(posts.map((p) => p.city))) urls.push([`/blog/${cityPath(c)}`, posts.find((p) => p.city === c)?.date]);
+  const urls: [string, string?][] = [["/"], ["/about"], [BLOG_HOME, posts[0]?.date]];
+  for (const c of new Set(posts.map((p) => p.city))) urls.push([cityHome(c), posts.find((p) => p.city === c)?.date]);
   for (const p of posts) urls.push([canonical(p, latest), p.updated ?? p.date]);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -622,7 +627,7 @@ function rss(o: BlogOptions, posts: Post[]): string {
 <rss version="2.0">
 <channel>
 <title>The Meerkot blog</title>
-<link>${esc(o.site)}/blog</link>
+<link>${esc(o.site + BLOG_HOME)}</link>
 <description>What’s on, city by city: weekend picks and guides from Meerkot.</description>
 <language>en</language>
 ${posts.slice(0, 30).map((p) => `<item><title>${esc(p.title)}</title><link>${esc(o.site + p.url)}</link><guid>${esc(o.site + p.url)}</guid><pubDate>${rfc822(p.date)}</pubDate><description>${esc(p.description)}</description></item>`).join("\n")}
