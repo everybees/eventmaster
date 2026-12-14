@@ -17,12 +17,13 @@ import {
 } from "./components/icons.tsx";
 import { ConsentBanner, PrivacyNotice } from "./components/Privacy.tsx";
 import { InstallPrompt, RemindersPrompt } from "./components/Prompts.tsx";
-import { Saved, upcoming } from "./components/Saved.tsx";
+import { Saved } from "./components/Saved.tsx";
 import { linkIn, SuggestSheet } from "./components/Suggest.tsx";
 import { resetDeviceId } from "./device.ts";
+import { dateParts } from "./format.ts";
 import {
   ALL, CINEMAS, countByCategory, filmStack, forStack, inCategory, inCinemas, inFilters, inPrice, NO_FILTERS, PRICE_LABEL, PRICES, remaining,
-  type Filters, type Price, type Who,
+  upcoming, wentBy, type Filters, type Price, type Who,
 } from "./feed.ts";
 import { dismissInstall, installDismissed, promptInstall, useInstallWay } from "./install.ts";
 import {
@@ -131,7 +132,7 @@ export function App() {
     setCategory(ALL);
   }
 
-  // films in cinemas have a sheet of their own; the stack is everything else, through the filters, price and category
+  // films in cinemas have their own chip; the stack is everything else, through the filters, price and category
   const queue = useMemo(() => forStack(remaining(events ?? [], store)), [events, store]);
   const filtered = useMemo(() => inFilters(queue, filters), [queue, filters]);
   const priced = useMemo(() => inPrice(filtered, price), [filtered, price]);
@@ -158,7 +159,7 @@ export function App() {
   }, [events, store.saved]);
 
   // reminders follow the saved events still ahead
-  const ahead = useMemo(() => upcoming(savedEvents), [savedEvents]);
+  const ahead = useMemo(() => upcoming(savedEvents, Date.now(), store.goingOn), [savedEvents, store.goingOn]);
   const aheadIds = ahead.map((e) => e.id).sort().join(",");
   useEffect(() => {
     if (remindersOn === "on") void syncReminders(aheadIds ? aheadIds.split(",") : []).catch(() => {});
@@ -232,6 +233,10 @@ export function App() {
   function openDetails(event: ApiEvent, via: Via) {
     setOpen(event);
     track("details", event.id, { via, filter: category });
+    // the feed has a film's next two days; every day it shows comes with the full event
+    if (event.showtimes.length) {
+      fetchEvent(event.id).then((full) => setOpen((now) => (now?.id === full.id ? full : now)), () => {});
+    }
   }
 
   // a suggestion that's already in the app: "Open it"
@@ -242,12 +247,13 @@ export function App() {
     else fetchEvent(id).then((e) => openDetails(e, "tap"), (err: Error) => say(err.message));
   }
 
-  function setGoing(event: ApiEvent, on: boolean) {
-    const wasSaved = store.states[event.id] === "saved";
-    dispatch({ type: "going", event, on });
+  /** `day`: for a film, the day you're going (it shows on many). */
+  function setGoing(event: ApiEvent, on: boolean, day?: string) {
+    const wasSaved = store.states[event.id] === "saved" && !wentBy(store, event.id);
+    dispatch({ type: "going", event, on, day });
     if (on && !wasSaved) track("save", event.id, { via: "button", filter: category });
     track(on ? "going" : "not_going", event.id, { via: "button" });
-    say(on ? `Going to ${event.title}` : `Not going to ${event.title}`);
+    say(on ? `Going to ${event.title}${day ? `, ${dateParts(day).long}` : ""}` : `Not going to ${event.title}`);
   }
 
   function answer(event: ApiEvent, value: Answer) {
@@ -508,6 +514,7 @@ export function App() {
         <Saved
           events={savedEvents}
           going={store.going}
+          goingOn={store.goingOn}
           answers={store.answers}
           sharing={sharing === "yes"}
           counted={counted}
@@ -549,10 +556,13 @@ export function App() {
 
       {open && (
         <Details
+          key={open.id}
           event={open}
-          state={store.states[open.id]}
-          going={Boolean(store.going[open.id])}
-          onGoing={(on) => setGoing(open, on)}
+          // a film you've been to, back in the cards: undecided again
+          state={wentBy(store, open.id) ? undefined : store.states[open.id]}
+          going={Boolean(store.going[open.id]) && !wentBy(store, open.id)}
+          goingDay={wentBy(store, open.id) ? undefined : store.goingOn[open.id]}
+          onGoing={(on, day) => setGoing(open, on, day)}
           onClose={() => setOpen(null)}
           onDecide={(d) => { decide(open, d, "button"); setOpen(null); }}
           onUnsave={() => { unsave(open); setOpen(null); }}

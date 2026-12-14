@@ -3,6 +3,11 @@ import type { Action, ApiEvent, InteractionContext, Popularity, Showtime, SwipeS
 import { DEFAULT_CITY } from "./cities.mts";
 import { ticketsFor } from "./tickets.mts";
 
+/** A venue "name" that's really a note from the organizer, with a phone number in it ("For sponsorship and
+ *  partnership contact Seun 080…"): not a place, and not something to show. */
+const NOT_A_PLACE = /\b(contact|call|whatsapp|sponsorship|enquiries|dm us)\b|\+?\d[\d\s-]{8,}\d/i;
+export const venueName = (name: string | undefined) => (name && !NOT_A_PLACE.test(name) ? name : "");
+
 /** An `events` document, as crawler/load_to_mongo.py writes it. */
 export interface EventDoc {
   _id: string;
@@ -105,7 +110,7 @@ export function toApiEvent(d: EventDoc, popularity: Popularity | null = null): A
     endLocal: d.endLocal ?? null,
     allDay: Boolean(d.allDay),
     times: d.times ?? [],
-    venue: { name: d.venue?.name ?? "", address: d.venue?.address ?? "" },
+    venue: { name: venueName(d.venue?.name), address: d.venue?.address ?? "" },
     price: { text: d.price?.text ?? "", free: d.price?.free ?? null, currency: d.price?.currency ?? null },
     cost: d.cost ?? "Unknown",
     image: d.image ?? null,

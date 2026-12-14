@@ -3,7 +3,8 @@ import type { Answer, ApiEvent, Rating } from "../../../shared/types.ts";
 import { styleFor } from "../categories.ts";
 import { CategoryIcon } from "./CategoryIcon.tsx";
 import { cityName } from "../city.ts";
-import { dateParts, endedAt } from "../format.ts";
+import { listDay, overAt, upcoming } from "../feed.ts";
+import { dateParts, untilText } from "../format.ts";
 import { Brand } from "./Brand.tsx";
 import { IconChevronDown, IconX } from "./icons.tsx";
 
@@ -19,6 +20,7 @@ export interface RemindersState {
 interface Props {
   events: ApiEvent[];
   going: Record<string, true>;
+  goingOn: Record<string, string>; // a film's day
   answers: Record<string, Answer>;
   sharing: boolean;
   counted: boolean; // in the counts with no ID
@@ -35,16 +37,14 @@ interface Props {
   onDeleteData(): void;
 }
 
-/** Saved events still ahead or on, soonest first. */
-export const upcoming = (events: ApiEvent[], now = Date.now()) => events.filter((e) => endedAt(e) > now);
-
 export function Saved(p: Props) {
-  const { events, going, answers, sharing, counted, reminders } = p;
+  const { events, going, goingOn, answers, sharing, counted, reminders } = p;
   const now = Date.now();
-  const ahead = upcoming(events, now).sort((a, b) => a.startLocal.localeCompare(b.startLocal));
+  const ahead = upcoming(events, now, goingOn).sort((a, b) => listDay(a, goingOn).localeCompare(listDay(b, goingOn))
+    || a.startLocal.localeCompare(b.startLocal));
   const toAsk = events
-    .filter((e) => endedAt(e) <= now && now - endedAt(e) < ASK_FOR_MS && !answers[e.id])
-    .sort((a, b) => b.startLocal.localeCompare(a.startLocal));
+    .filter((e) => overAt(e, goingOn) <= now && now - overAt(e, goingOn) < ASK_FOR_MS && !answers[e.id])
+    .sort((a, b) => listDay(b, goingOn).localeCompare(listDay(a, goingOn)));
   // after a "Yes", the same card asks how it was (once, in this visit)
   const [rating, setRating] = useState<ApiEvent | null>(null);
 
@@ -84,7 +84,7 @@ export function Saved(p: Props) {
           {toAsk.map((e) => (
             <fieldset className="ask" key={e.id} aria-label={`Did you go to ${e.title}?`}>
               <legend className="ask-title">{e.title}</legend>
-              <p className="ask-meta">{[dateParts(e.startLocal).long, e.venue.name].filter(Boolean).join(" · ")}</p>
+              <p className="ask-meta">{[dateParts(goingOn[e.id] ?? e.startLocal).long, e.venue.name].filter(Boolean).join(" · ")}</p>
               <div className="ask-actions">
                 <button type="button" className="bar-btn" onClick={() => { p.onAnswer(e, "yes"); setRating(e); }}>Yes</button>
                 <button type="button" className="bar-btn" onClick={() => p.onAnswer(e, "no")}>No</button>
@@ -104,7 +104,8 @@ export function Saved(p: Props) {
           <ul className="saved-list">
             {list.map((e) => {
               const style = styleFor(e.category);
-              const d = dateParts(e.startLocal);
+              const d = dateParts(listDay(e, goingOn));
+              const until = going[e.id] && goingOn[e.id] ? "" : untilText(e); // how long it's on, unless you've picked a day
               return (
                 <li className="saved-item" key={e.id}>
                   <button type="button" className="saved-open" onClick={() => p.onOpen(e)}>
@@ -116,7 +117,8 @@ export function Saved(p: Props) {
                       <span className="saved-title">{e.title}</span>
                       <span className="saved-meta">
                         {going[e.id] && <span className="going-tag">Going</span>}
-                        <CategoryIcon category={e.category} size={16} /> {style.short} · {e.venue.name || cityName(e.city)}
+                        <CategoryIcon category={e.category} size={16} /> {[style.short, e.venue.name || cityName(e.city),
+                          until.startsWith("Until") && until.toLowerCase()].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                   </button>

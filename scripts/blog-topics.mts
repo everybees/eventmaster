@@ -8,7 +8,7 @@ import { categoryOf } from "../shared/categories.ts";
 import type { ApiEvent } from "../shared/types.ts";
 import type { CityInfo } from "../netlify/lib/cities.mts";
 import { dayText } from "../netlify/lib/event-text.mts";
-import { addDays, firstDayFrom, onBetween, pickPlace, pickWhen, score, titleKey, weekendPicks } from "./post-picks.mts";
+import { addDays, firstDayFrom, forThePublic, onBetween, pickPlace, pickWhen, score, titleKey, weekendPicks } from "./post-picks.mts";
 
 type City = Pick<CityInfo, "slug" | "name" | "country">;
 
@@ -108,7 +108,7 @@ function filmScore(e: ApiEvent): number {
  *  The movie lovers get 2 films showing in cinemas and a screening or film night, when there is one. `skip`: IDs left out by hand. */
 export function weekendSections(events: ApiEvent[], fri: string, sun: string, skip: Set<string> = new Set()): WeekendSection[] {
   const ranked = events
-    .filter((e) => onBetween(e, fri, sun) && !skip.has(e.id) && !PRIVATE.test(e.title) && !AT_HOME.test(e.venue.name.trim()))
+    .filter((e) => onBetween(e, fri, sun) && !skip.has(e.id) && forThePublic(e))
     .map((e) => ({ e, s: e.showtimes.length ? filmScore(e) : score(e, fri) }))
     .filter((r) => r.s >= 0)
     .sort((a, b) => b.s - a.s || a.e.id.localeCompare(b.e.id));
@@ -200,9 +200,6 @@ ${questions.join("\n\n")}
 
 const FESTIVE = /christmas|xmas|holiday|santa|jingle|posada|christkindl|ornament|hanukk?ah|chanukah|kwanzaa|new year|\bnye\b|nutcracker|navidad|carol|festive|yule|grinch|boxing day|countdown|detty december|winter (market|festival|lights|wonderland)|sleigh|\belf\b|elves|mistletoe|gingerbread|reindeer/i;
 const NEW_YEAR = /new ?year|\bnye\b|countdown|hogmanay/i;
-/** Staff parties, AGMs and reunions: festive, listed, but not for the public. */
-const PRIVATE = /\b(staff|employees?|office|corporate|members only|annual general meeting|agm|alumni|reunion)\b|\b(group|company|team) (christmas|holiday) (party|lunch|dinner)\b|^\d{4}\s+[^|]*\b(holiday|christmas)\s+(party|lunch|social|mixer)\s*$/i;
-const AT_HOME = /^(my|our) (house|home|place)\.?$/i;
 /** In Nigeria, December is Detty December: every concert, party and market of the month counts. */
 const DECEMBER_OUT = ["Music", "Nightlife", "Markets", "Food & Drink", "Stage"];
 /** Conferences and the like: listed, festive in name, but not a December night out. */
@@ -211,17 +208,19 @@ const DETTY = /festival|carnival|\bball\b|concert|party|rave/i;
 
 export const isDetty = (city: Pick<CityInfo, "country">) => city.country === "NG";
 
-/** Selling something, not an outing: a season ticket's deposit is "on" the day it's due. */
-const SELLING = /\bseason tickets?\b|\bticket deposit\b|\bmemberships?\b|\bgift cards?\b/i;
 /** Open to the public: not a staff party, a conference, someone's house or a sale. */
-const isOpen = (e: ApiEvent) => !PRIVATE.test(e.title) && !WORK.test(e.title) && !SELLING.test(e.title) && !AT_HOME.test(e.venue.name.trim());
+const isOpen = (e: ApiEvent) => forThePublic(e) && !WORK.test(e.title);
+
+/** What kind of festive-season event the public can go to it is, if it is one: Christmas (or another of the
+ *  season's holidays), or in Nigeria, one of Detty December's nights out. The social posts label picks with it. */
+export function festiveLabel(e: ApiEvent, city: Pick<CityInfo, "country">): "Christmas" | "Detty December" | null {
+  if (!isOpen(e)) return null;
+  if (e.tags.includes("holiday") || FESTIVE.test(e.title)) return "Christmas";
+  return isDetty(city) && (DECEMBER_OUT.includes(categoryOf(e.category)) || DETTY.test(e.title)) ? "Detty December" : null;
+}
 
 /** Whether it's a festive-season event the public can go to. */
-export function isFestive(e: ApiEvent, city: Pick<CityInfo, "country">): boolean {
-  if (!isOpen(e)) return false;
-  if (e.tags.includes("holiday") || FESTIVE.test(e.title)) return true;
-  return isDetty(city) && (DECEMBER_OUT.includes(categoryOf(e.category)) || DETTY.test(e.title));
-}
+export const isFestive = (e: ApiEvent, city: Pick<CityInfo, "country">) => festiveLabel(e, city) !== null;
 
 interface SectionRule { heading: string; detty?: string; max: number; dettyMax?: number; test: (e: ApiEvent) => boolean }
 const of = (...categories: string[]) => (e: ApiEvent) => categories.includes(categoryOf(e.category));

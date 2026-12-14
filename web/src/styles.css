@@ -663,3 +663,10 @@ a.text-btn { display: inline-flex; align-items: center; } /* a link styled like 
 .field textarea { resize: vertical; line-height: 1.4; }
 .sheet-note.problem { color: var(--danger); font-weight: 600; }
 .suggest-link { align-self: center; margin-top: 2px; }
+
+/* a film's days, above its showtimes: pick one to see its times and to say you're going */
+.day-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.day-chips .chip { min-height: 36px; gap: 6px; }
+/* "Going" over a film's day, where three buttons share the bar */
+.bar-stack { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.bar-stack small { font-size: 12px; font-weight: 600; }

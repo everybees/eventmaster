@@ -1,12 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Action, ApiEvent, SwipeState, Tickets } from "../../../shared/types.ts";
 import { styleFor } from "../categories.ts";
 import { CategoryIcon } from "./CategoryIcon.tsx";
 import { cityName } from "../city.ts";
 import {
-  dateParts, downloadIcs, mapsUrl, nextShowtimes, popularityText, priceNote, priceText, shareEvent, shortSource, tagText,
-  timesElsewhere,
-  time12, timeLine, venueMapUrl,
+  dateLine, dateParts, downloadIcs, mapsUrl, nextShowtimes, popularityText, priceNote, priceText, shareEvent, shortSource,
+  showDays, tagText, timesElsewhere, time12, timeLine, venueMapUrl,
 } from "../format.ts";
 import type { Decision } from "./CardStack.tsx";
 import { EventMedia } from "./EventMedia.tsx";
@@ -18,7 +17,8 @@ interface Props {
   event: ApiEvent;
   state: SwipeState | undefined;
   going: boolean;
-  onGoing(on: boolean): void;
+  goingDay?: string; // the day you're going to a film
+  onGoing(on: boolean, day?: string): void; // day: a film's
   onClose(): void;
   onDecide(decision: Exclude<Decision, "later">): void;
   onUnsave(): void;
@@ -64,10 +64,22 @@ function buyLink(event: ApiEvent, source: string): (Tickets & { label: string })
   return null;
 }
 
-export function Details({ event, state, going, onGoing, onClose, onDecide, onUnsave, onTrack }: Props) {
+/** "Sat 12": a day to pick. */
+const dayChip = (date: string) => `${dateParts(date).wd} ${dateParts(date).day}`;
+
+export function Details({ event, state, going, goingDay, onGoing, onClose, onDecide, onUnsave, onTrack }: Props) {
   const style = styleFor(event.category);
   const tags = tagText(event);
   const shows = nextShowtimes(event);
+  // a film: every day it shows, to pick one (the feed's copy has the next two; the full event follows)
+  const days = showDays(event);
+  const [picked, setPicked] = useState<string | undefined>(goingDay);
+  const day = picked && days.includes(picked) ? picked : days[0];
+  const film = event.showtimes.length > 0;
+  const onDay = event.showtimes.filter((s) => s.date === day && s.times.length);
+  const elsewhere = shows.filter(timesElsewhere);
+  const goingThatDay = going && (!film || goingDay === day);
+  const toggleGoing = () => (goingThatDay ? onGoing(false) : onGoing(true, film ? day : undefined));
   const source = shortSource(event.source);
   const buy = buyLink(event, source);
   const venueMap = venueMapUrl(event);
@@ -100,7 +112,7 @@ export function Details({ event, state, going, onGoing, onClose, onDecide, onUns
           {popularity && <p className="pop-line">{popularity}</p>}
         </div>
         <div className="rows">
-          <Row icon={<IconCalendar size={18} />} title={dateParts(event.startLocal).long} sub={timeLine(event)} />
+          <Row icon={<IconCalendar size={18} />} title={dateLine(event)} sub={timeLine(event)} />
           <Row icon={<IconPin size={18} />} title={event.venue.name || cityName(event.city)} sub={event.venue.address}
             map={venueMap ? { href: venueMap, onOpen: () => onTrack("map") } : undefined} />
           <Row icon={<IconTicket size={18} />} title={priceText(event)} sub={priceNote(event)} />
@@ -117,8 +129,18 @@ export function Details({ event, state, going, onGoing, onClose, onDecide, onUns
           {shows.length > 0 && (
             <div className="section">
               <h3>Showtimes</h3>
-              {shows.some((s) => s.tickets?.some(Boolean)) && <p className="fine left">Tap a time to buy tickets.</p>}
-              {shows.map((s) => timesElsewhere(s) ? (
+              {days.length > 1 && (
+                <div className="day-chips" role="group" aria-label="Day">
+                  {days.map((d) => (
+                    <button type="button" key={d} className="chip" aria-pressed={d === day} onClick={() => setPicked(d)}>
+                      {dayChip(d)}{going && goingDay === d && <IconCheck size={14} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {going && goingDay && <p className="fine left">You’re going {dateParts(goingDay).long}.</p>}
+              {onDay.some((s) => s.tickets?.some(Boolean)) && <p className="fine left">Tap a time to buy tickets.</p>}
+              {[...onDay, ...elsewhere].map((s) => timesElsewhere(s) ? (
                 // a chain that keeps its times on its own site (Filmhouse): which of its cinemas, and when, is there
                 <div className="show" key={s.cinema}>
                   <div className="show-cinema plain"><strong>{s.cinema}</strong></div>
@@ -180,16 +202,18 @@ export function Details({ event, state, going, onGoing, onClose, onDecide, onUns
         {state === "saved" ? (
           <>
             <button type="button" className="bar-btn" onClick={onUnsave}>Remove</button>
-            <button type="button" className={going ? "bar-btn going" : "bar-btn primary"} aria-pressed={going}
-              onClick={() => onGoing(!going)}>
-              {going ? <><IconCheck /> Going</> : "I’m going"}
+            <button type="button" className={goingThatDay ? "bar-btn going" : "bar-btn primary"} aria-pressed={goingThatDay}
+              onClick={toggleGoing}>
+              {goingThatDay ? <><IconCheck /> Going</> : "I’m going"}{film && day ? ` ${dayChip(day)}` : ""}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="bar-btn" onClick={() => onDecide("pass")}><IconX /> Pass</button>
             <button type="button" className="bar-btn primary" onClick={() => onDecide("save")}><IconBookmark /> Save</button>
-            <button type="button" className="bar-btn" aria-pressed={false} onClick={() => onGoing(true)}>Going</button>
+            <button type="button" className="bar-btn" aria-pressed={false} onClick={toggleGoing}>
+              {film && day ? <span className="bar-stack">Going<small>{dayChip(day)}</small></span> : "Going"}
+            </button>
           </>
         )}
       </div>

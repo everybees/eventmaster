@@ -1,14 +1,33 @@
 import { categoryOf } from "../../shared/categories.ts";
 import type { ApiEvent } from "../../shared/types.ts";
-import { feedKey, todayLocal } from "./format.ts";
+import { endedAt, feedKey, firstDay, parseLocal, todayLocal } from "./format.ts";
 import type { SwipeStore } from "./store.ts";
 
 export const ALL = "All";
 
-/** Events still to decide on, soonest first; ones sent to "later" go to the back, oldest first. */
+/** A film you were going to on a day that's over: Saved asks "Did you go?", and while it's still showing it's back
+ *  in the cards, to go again or pass. */
+export const wentBy = (s: Pick<SwipeStore, "going" | "goingOn">, id: string, today = todayLocal()) =>
+  Boolean(s.going[id] && s.goingOn[id] && s.goingOn[id] < today);
+
+// ---------- Saved ----------
+
+/** When it's over for you: the end of the day you're going to a film, else the event's end. */
+export const overAt = (e: ApiEvent, goingOn: Record<string, string> = {}) =>
+  goingOn[e.id] ? parseLocal(goingOn[e.id]).getTime() + 24 * 3_600_000 : endedAt(e);
+
+/** The day it's listed under in Saved: the day you're going to a film, else the next day it's on. */
+export const listDay = (e: ApiEvent, goingOn: Record<string, string> = {}, today = todayLocal()) => goingOn[e.id] ?? firstDay(e, today);
+
+/** Saved events still ahead or on for you. */
+export const upcoming = (events: ApiEvent[], now = Date.now(), goingOn: Record<string, string> = {}) =>
+  events.filter((e) => overAt(e, goingOn) > now);
+
+/** Events still to decide on (and films you've been to: wentBy), soonest first; ones sent to "later" go to the back,
+ *  oldest first. */
 export function remaining(events: ApiEvent[], store: SwipeStore): ApiEvent[] {
   const today = todayLocal();
-  const open = events.filter((e) => store.states[e.id] !== "saved" && store.states[e.id] !== "passed");
+  const open = events.filter((e) => wentBy(store, e.id, today) || (store.states[e.id] !== "saved" && store.states[e.id] !== "passed"));
   const fresh = open
     .filter((e) => store.states[e.id] !== "later")
     .sort((a, b) => feedKey(a, today).localeCompare(feedKey(b, today)));
@@ -31,7 +50,7 @@ export function countByCategory(events: ApiEvent[]): Map<string, number> {
 const CINEMA_SOURCES = /^(CinemaClock|Silverbird|Filmhouse)\b/;
 
 /** A film in cinemas: it has showtimes, or it's from a cinema's listings (the feed sends one whose showings have all
- *  passed with none). Films have their own sheet, not the stack. */
+ *  passed with none). Films have their own chip, In cinemas, not All. */
 export const inCinemas = (e: ApiEvent) => e.showtimes.length > 0 || CINEMA_SOURCES.test(e.source);
 
 const titleKey = (title: string) => title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");

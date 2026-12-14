@@ -1,4 +1,4 @@
-// The categories (shared/categories.json), the app's filters and the In cinemas sheet's helpers (web/src/feed.ts).
+// The categories (shared/categories.json), the app's filters and the In cinemas chip's helpers (web/src/feed.ts).
 // No database: npm test
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -7,8 +7,11 @@ import type { ApiEvent } from "../shared/types.ts";
 import type { SwipeStore } from "../web/src/store.ts";
 import { styleFor } from "../web/src/categories.ts";
 import {
-  countByCategory, filmStack, forKids, forStack, inCategory, inCinemas, inFilters, NO_FILTERS, ratingOf, runtimeOf, weekOf,
+  countByCategory, filmStack, forKids, forStack, inCategory, inCinemas, inFilters, listDay, NO_FILTERS, overAt, ratingOf,
+  runtimeOf, upcoming, weekOf, wentBy,
 } from "../web/src/feed.ts";
+import { addDays, dateLine, showDays, todayLocal, untilText, whenText } from "../web/src/format.ts";
+import { reducer, withGoingDays } from "../web/src/store.ts";
 
 let n = 0;
 function ev(overrides: Partial<ApiEvent> = {}): ApiEvent {
@@ -88,7 +91,7 @@ describe("in cinemas", () => {
 
   test("films are cards in a stack of their own: new ones first, then the most cinemas; later ones at the back", () => {
     const store = (states: SwipeStore["states"] = {}): SwipeStore =>
-      ({ states, laterAt: {}, saved: {}, history: [], going: {}, answers: {}, ratings: {} });
+      ({ states, laterAt: {}, saved: {}, history: [], going: {}, goingOn: {}, answers: {}, ratings: {} });
     const filmNight = ev({ title: "Dinner and a Movie: Elf", category: "Movies" });
     const all = [opera, hexed, vn2, filmNight];
     assert.deepEqual(filmStack(all, store(), NO_FILTERS).map((f) => f.title), ["Violent Night 2", "Hexed", "The Met Opera"]);
@@ -96,5 +99,79 @@ describe("in cinemas", () => {
       ["Hexed", "The Met Opera", "Violent Night 2"]);
     assert.deepEqual(filmStack(all, store({ [hexed.id]: "saved" }), NO_FILTERS).map((f) => f.title), ["Violent Night 2", "The Met Opera"]);
     assert.deepEqual(filmStack(all, store(), { who: "kids", festive: false }).map((f) => f.title), ["Hexed"], "for kids: rated G or PG");
+  });
+});
+
+describe("going to a film, on a day", () => {
+  const today = todayLocal();
+  const [yesterday, tomorrow] = [addDays(today, -1), addDays(today, 1)];
+  // as the crawler stores a film: from its first listed day to its last
+  const showing = () => ({ ...film("Hexed", "", { [yesterday]: ["A"], [today]: ["A", "B"], [tomorrow]: ["A"] }),
+    startLocal: yesterday, endLocal: tomorrow, start: new Date(Date.now() - 86_400_000).toISOString(),
+    end: new Date(Date.now() + 86_400_000).toISOString() });
+  const empty = (): SwipeStore => ({ states: {}, laterAt: {}, saved: {}, history: [], going: {}, goingOn: {}, answers: {}, ratings: {} });
+
+  test("going is for one day: the one picked, else its next day with times", () => {
+    const hexed = showing();
+    let s = reducer(empty(), { type: "going", event: hexed, on: true, day: tomorrow });
+    assert.deepEqual([s.states[hexed.id], s.goingOn[hexed.id]], ["saved", tomorrow]);
+    s = reducer(empty(), { type: "going", event: hexed, on: true });
+    assert.equal(s.goingOn[hexed.id], today);
+    assert.deepEqual(reducer(empty(), { type: "going", event: ev(), on: true }).goingOn, {}, "an event on one day needs none");
+    assert.deepEqual(reducer(s, { type: "going", event: hexed, on: false }).goingOn, {});
+  });
+
+  test("after that day: asked about in Saved, and back in the cards while it's showing", () => {
+    const hexed = showing();
+    const going = reducer(empty(), { type: "going", event: hexed, on: true, day: tomorrow });
+    assert.deepEqual(filmStack([hexed], going, NO_FILTERS), [], "not in the cards before");
+    assert.deepEqual(upcoming([hexed], Date.now(), going.goingOn), [hexed], "coming up in Saved");
+    assert.equal(listDay(hexed, going.goingOn, today), tomorrow, "under the day you're going");
+
+    const went = { ...going, goingOn: { [hexed.id]: yesterday } };
+    assert.ok(wentBy(went, hexed.id, today));
+    assert.deepEqual(filmStack([hexed], went, NO_FILTERS), [hexed], "back in the Movies cards, though it's still saved");
+    assert.deepEqual(upcoming([hexed], Date.now(), went.goingOn), [], "no longer coming up");
+    assert.ok(overAt(hexed, went.goingOn) <= Date.now(), "so Saved asks: Did you go?");
+    assert.ok(overAt(hexed) > Date.now(), "where a film only saved stays until its last showing");
+
+    const again = reducer(went, { type: "decide", event: hexed, next: "saved" });
+    assert.deepEqual([again.going, again.goingOn], [{}, {}], "saved again from the cards: not going on the old day");
+    const answered = { ...went, answers: { [hexed.id]: "yes" as const } };
+    assert.deepEqual(reducer(answered, { type: "going", event: hexed, on: true, day: today }).answers, {},
+      "going again: asked about again afterwards");
+  });
+
+  test("a list from before going days: each film you're going to gets its saved copy's first day", () => {
+    const hexed = showing();
+    const old: SwipeStore = { ...empty(), states: { [hexed.id]: "saved" }, saved: { [hexed.id]: { ...hexed, startLocal: yesterday } },
+      going: { [hexed.id]: true } };
+    assert.deepEqual(withGoingDays(old).goingOn, { [hexed.id]: yesterday });
+    const concert = ev();
+    const plain: SwipeStore = { ...empty(), saved: { [concert.id]: concert }, going: { [concert.id]: true } };
+    assert.equal(withGoingDays(plain), plain);
+  });
+});
+
+describe("how long it's on", () => {
+  const THU = "2030-12-12";
+  const hexed = { ...film("Hexed", "", { [THU]: ["A", "B"], "2030-12-13": ["A"] }), startLocal: THU, endLocal: "2030-12-17" };
+
+  test("a film: every day it's listed, not only the next", () => {
+    assert.equal(untilText(hexed, THU), "Until Dec 17", "the card's badge: its last listed showing");
+    assert.equal(whenText(hexed, THU), "Showtimes Dec 12–17 at 2 cinemas");
+    assert.equal(dateLine(hexed, THU), "Thu, Dec 12 – Tue, Dec 17");
+    assert.deepEqual(showDays(hexed, THU), [THU, "2030-12-13"], "the days to pick, from those with times");
+    const oneDay = { ...film("Elf", "", { [THU]: ["A"] }), startLocal: THU };
+    assert.equal(untilText(oneDay, THU), "Now showing");
+    assert.equal(whenText(oneDay, THU), "Thu: 10:00 AM");
+  });
+
+  test("a run: until when, from today; one day: just the day", () => {
+    const market = ev({ title: "Market", startLocal: "2030-12-11T10:00", endLocal: "2030-12-13", times: ["10:00"] });
+    assert.equal(untilText(market, THU), "Until Dec 13", "with or without the classifier's ongoing tag");
+    assert.equal(dateLine(market, THU), "Thu, Dec 12 – Fri, Dec 13");
+    const gig = ev({ startLocal: "2030-12-13T20:00" });
+    assert.deepEqual([untilText(gig, THU), dateLine(gig, THU)], ["", "Fri, Dec 13"]);
   });
 });

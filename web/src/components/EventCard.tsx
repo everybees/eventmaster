@@ -1,6 +1,6 @@
 import type { ApiEvent } from "../../../shared/types.ts";
 import { styleFor } from "../categories.ts";
-import { dateParts, placeText, priceText, shortSource, tagText, untilText, whenText } from "../format.ts";
+import { dateParts, firstDay, placeText, priceText, shortSource, tagText, untilText, whenText } from "../format.ts";
 import { EventMedia } from "./EventMedia.tsx";
 import { CategoryIcon } from "./CategoryIcon.tsx";
 import { IconClock, IconPin, IconTicket } from "./icons.tsx";
@@ -8,7 +8,7 @@ import { IconClock, IconPin, IconTicket } from "./icons.tsx";
 /** The face of a card in the stack. */
 export function EventCard({ event }: { event: ApiEvent }) {
   const style = styleFor(event.category);
-  const date = dateParts(event.startLocal);
+  const date = dateParts(firstDay(event)); // the next day it's on: a film's next showing, a run's today
   const tags = tagText(event);
   const until = untilText(event);
   const price = priceText(event);
