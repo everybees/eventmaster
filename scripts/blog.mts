@@ -31,6 +31,8 @@ export const TOPICS: Record<string, { label: string; blurb: string }> = {
 const PLACEHOLDER = /\[[^\]\n]{3,}\](?!\()/;
 
 export interface EventCard {
+  image?: string;     // locally hosted poster or event artwork under /blog/images/
+  imageAlt?: string;
   id?: string;        // "evt_…": the "Save it in Meerkot" button opens it in the app
   title: string;
   category: string;
@@ -195,6 +197,7 @@ function eventCard(text: string, city: string): string {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(e.date ?? "") ? dateBits(e.date) : null;
   const when = e.when || (d ? longDate(e.date, cityCountry(city)).replace(/, \d{4}$|\s\d{4}$/, "") : "");
   return `<div class="card">
+  ${e.image && /^\/blog\/images\/[\w-]+\.(?:png|jpe?g|webp)$/.test(e.image) ? `<img class="event-image" src="${esc(e.image)}" alt="${esc(e.imageAlt || `${e.title} event artwork`)}" loading="lazy" decoding="async">` : ""}
   <div class="card-art" style="--fill:${style.fill}">
     <span class="pill">${esc(style.short)}</span>
     ${d ? `<span class="badge">${d.wd}<b>${d.day}</b>${d.mon}</span>` : ""}
@@ -779,7 +782,8 @@ section > h2 { font-size: 30px; margin: 48px 0 18px; }
 .text h2 { font-size: 32px; margin: 44px 0 16px; color: var(--ink); }
 .text h3 { font-weight: 600; font-size: 26px; margin: 34px 0 14px; color: var(--ink); }
 .text a { font-weight: 700; }
-.card { display: flex; background: #fff; border: 2.5px solid var(--ink); border-radius: 22px; box-shadow: 5px 5px 0 var(--ink); overflow: hidden; margin: 0 0 14px; }
+.card { display: flex; flex-wrap: wrap; background: #fff; border: 2.5px solid var(--ink); border-radius: 22px; box-shadow: 5px 5px 0 var(--ink); overflow: hidden; margin: 0 0 14px; }
+.event-image { display: block; width: 100%; height: auto; max-height: 480px; object-fit: contain; background: var(--bg); border-bottom: 2.5px solid var(--ink); }
 .card-art { position: relative; flex: none; width: 190px; min-height: 160px; background: var(--fill); border-right: 2.5px solid var(--ink); }
 .card-art .pill { position: absolute; left: 12px; bottom: 12px; }
 .badge { position: absolute; left: 12px; top: 12px; width: 56px; padding: 5px 0 6px; border: 2px solid var(--ink); border-radius: 12px; background: var(--sticker);

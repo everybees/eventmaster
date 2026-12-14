@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { siteFileFor, buildSite, latestWeekends, loadPosts, parsePost } from "../scripts/blog.mts";
+import { siteFileFor, buildSite, latestWeekends, loadPosts, parsePost, articleHtml } from "../scripts/blog.mts";
 
 const SITE = "https://meerkot.example";
 let dir: string;
@@ -154,6 +154,14 @@ describe("the built blog", () => {
     assert.ok(html.includes(`"@type":"BreadcrumbList"`) && html.includes(`<meta property="article:published_time" content="2026-12-04">`));
     const guide = String(buildSite({ site: SITE, drafts: false, dir }).get("blog/winnipeg/christmas-markets.html"));
     assert.ok(guide.includes("<h1>Christmas markets in Winnipeg &lt;2026&gt;</h1>"), "titles are escaped");
+  });
+
+  test("event artwork is lazy loaded with escaped alt text and only local image paths", () => {
+    const card = (image: string) => articleHtml({city: "winnipeg", body: `\`\`\`event\ntitle: Film\ncategory: Movies\ndate: 2026-12-18\nimage: ${image}\nimage alt: Poster for Film & Friends\n\`\`\``});
+    assert.match(card("/blog/images/film.jpg"), /class="event-image" src="\/blog\/images\/film.jpg" alt="Poster for Film &amp; Friends" loading="lazy" decoding="async"/);
+    for (const path of ["javascript:alert(1)", "/blog/images/../secret.jpg", 'https://example.com/poster.jpg', '/blog/images/a.jpg" onerror="alert(1)']) {
+      assert.ok(!card(path).includes('class="event-image"'));
+    }
   });
 
   test("an article that says it's ready but has a gap stops the build; locally, drafts show with their gaps", () => {
