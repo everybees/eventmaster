@@ -26,6 +26,7 @@ import {
   upcoming, wentBy, type Filters, type Price, type Who,
 } from "./feed.ts";
 import { dismissInstall, installDismissed, promptInstall, useInstallWay } from "./install.ts";
+import { isStale, onReturn } from "./refresh.ts";
 import {
   declineReminders, reminderPref, reminderSupport, remindable, remindersAvailable, syncReminders, turnOffReminders,
   turnOnReminders,
@@ -102,18 +103,38 @@ export function App() {
   useEffect(loadCities, [loadCities]);
 
   // the feed for the chosen city; a reply for a city that's no longer chosen is dropped
-  const [reloads, setReloads] = useState(0);
-  const load = useCallback(() => setReloads((n) => n + 1), []);
+  const [reloads, setReloads] = useState({ n: 0, quiet: false }); // quiet: an auto refresh
+  const load = useCallback(() => setReloads((r) => ({ n: r.n + 1, quiet: false })), []);
+  const loadedAt = useRef(0);               // when the feed was last asked for
+  const shownCity = useRef<string | null>(null); // whose events are on screen
   useEffect(() => {
     if (!city) return;
     let current = true;
+    loadedAt.current = Date.now();
     setLoadError(null);
     fetchEvents(city).then(
-      (list) => current && setEvents(list),
-      (err: Error) => current && setLoadError(err.message),
+      (list) => {
+        if (!current) return;
+        shownCity.current = city;
+        setEvents(list);
+      },
+      (err: Error) => {
+        if (!current) return;
+        // a reload that fails keeps the cards on screen; an auto refresh says nothing
+        if (shownCity.current !== city) setLoadError(err.message);
+        else if (!reloads.quiet) say("The events didn’t reload. Check your connection.");
+      },
     );
     return () => { current = false; };
   }, [city, reloads]);
+
+  // auto refresh: coming back to the app after a while loads the feed (and the cities' counts) again, quietly
+  useEffect(() => onReturn(() => {
+    if (!city || !isStale(loadedAt.current)) return;
+    loadedAt.current = Date.now(); // the return's other events (focus, shown) find it fresh
+    setReloads((r) => ({ n: r.n + 1, quiet: true }));
+    loadCities();
+  }), [city, loadCities]);
 
   // a city this person asked for that now has events: offer it (once)
   const ready = requested.find((r) => r.slug !== city && cities?.some((c) => c.slug === r.slug && c.count > 0));
@@ -129,6 +150,7 @@ export function App() {
     saveCity(slug);
     setCity(slug);
     setEvents(null);
+    shownCity.current = null; // so a failed load says so, even for a city shown before
     setCategory(ALL);
   }
 
