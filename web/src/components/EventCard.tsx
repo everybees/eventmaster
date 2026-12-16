@@ -37,7 +37,7 @@ export function EventCard({ event }: { event: ApiEvent }) {
         <p className="meta"><IconPin size={16} /><span className="clamp2">{placeText(event)}</span></p>
         <p className="meta"><IconClock size={16} /><span>{whenText(event)}</span></p>
         <p className="meta"><IconTicket size={16} /><span className={knownPrice ? "price" : undefined}>{price}</span></p>
-        <p className="blurb clamp2">{event.description || `No description in the ${shortSource(event.source)} listing.`}</p>
+        {event.description && <p className="blurb clamp2">{event.description}</p>}
         <div className="card-foot">
           <span>via {shortSource(event.source)}</span>
           <span>Tap for details</span>

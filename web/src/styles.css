@@ -428,6 +428,7 @@ dialog.details::backdrop { background: var(--scrim); }
 .show-cinema.plain { text-decoration: none; }
 .fine.left { margin-bottom: 4px; text-align: left; }
 .about { font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.about a { color: var(--ink); font-weight: 600; }
 .links { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .link-btn {
   display: flex;
