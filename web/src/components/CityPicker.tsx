@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { City, CityRequestResponse, PlaceResult } from "../../../shared/types.ts";
 import { nearestPlace, requestCity, searchPlaces } from "../api.ts";
 import { nearestCity } from "../city.ts";
+import { currentPosition, LocateError, NO_POSITION_NOTE } from "../locate.ts";
 import { IconLocate, IconX } from "./icons.tsx";
 
 interface Props {
@@ -90,41 +91,23 @@ export function CityPicker({ cities, current, firstRun, onPick, onClose, onReque
     }
   }
 
-  function locate() {
-    if (!("geolocation" in navigator)) {
-      setNote("This browser can’t share its location. Search for your city instead.");
-      return;
-    }
+  // "Finding you…" lasts until there's an answer or a message: the position and the lookup each have a limit
+  async function locate() {
     setLocating(true);
     setNote("");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const best = cities?.length ? nearestCity(cities, coords.latitude, coords.longitude) : null;
-        if (best && best.km <= METRO_KM) {
-          setLocating(false);
-          return onPick(best.city.slug);
-        }
-        nearestPlace(coords.latitude, coords.longitude).then(
-          ({ place, city }) => {
-            setLocating(false);
-            if (place?.city) return onPick(place.city);
-            if (!place) return setNote("We couldn’t tell which city you’re in. Search for it instead.");
-            setOutcome({ kind: "near", place, nearby: city && city.km <= MEANWHILE_KM ? city : null });
-          },
-          (err: Error) => {
-            setLocating(false);
-            setNote(err.message);
-          },
-        );
-      },
-      (err) => {
-        setLocating(false);
-        setNote(err.code === err.PERMISSION_DENIED
-          ? "Location is off for this site. Search for your city instead."
-          : "Your location couldn’t be found. Search for your city instead.");
-      },
-      { timeout: 10_000, maximumAge: 3_600_000 },
-    );
+    try {
+      const { lat, lon } = await currentPosition("geolocation" in navigator ? navigator.geolocation : undefined);
+      const best = cities?.length ? nearestCity(cities, lat, lon) : null;
+      if (best && best.km <= METRO_KM) return onPick(best.city.slug);
+      const { place, city } = await nearestPlace(lat, lon);
+      if (place?.city) return onPick(place.city);
+      if (!place) return setNote("We couldn’t tell which city you’re in. Search for it instead.");
+      setOutcome({ kind: "near", place, nearby: city && city.km <= MEANWHILE_KM ? city : null });
+    } catch (err) {
+      setNote(err instanceof LocateError ? NO_POSITION_NOTE[err.reason] : (err as Error).message);
+    } finally {
+      setLocating(false);
+    }
   }
 
   const canClose = !firstRun || outcome !== null;

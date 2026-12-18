@@ -180,7 +180,10 @@ export function Details({ event, state, going, goingDay, onGoing, onClose, onDec
           <div className="section">
             <h3>About</h3>
             <p className="about">
-              {event.description || `The ${source} listing doesn’t include a description. Open it for the full details.`}
+              {event.description || (
+                <>Find out more in <a href={event.url} target="_blank" rel="noopener noreferrer"
+                  onClick={() => onTrack("open_link")}>the listing</a>.</>
+              )}
             </p>
           </div>
           <div className="links">

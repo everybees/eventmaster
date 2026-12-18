@@ -23,10 +23,16 @@ export async function searchPlaces(q: string, signal?: AbortSignal): Promise<Pla
   return ((await res.json()) as PlacesResponse).places;
 }
 
-/** The place nearest a position, rounded here to 0.1° (about 10 km): enough to find the city, not the street. */
+/** The place nearest a position, rounded here to 0.1° (about 10 km): enough to find the city, not the street.
+ *  It gives up after 10 seconds, so "Finding you…" doesn't wait on a stalled connection. */
 export async function nearestPlace(lat: number, lon: number): Promise<NearestResponse> {
   const round = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
-  const res = await fetch(`/api/places/nearest?lat=${round(lat)}&lon=${round(lon)}`);
+  let res: Response;
+  try {
+    res = await fetch(`/api/places/nearest?lat=${round(lat)}&lon=${round(lon)}`, { signal: AbortSignal.timeout(10_000) });
+  } catch {
+    throw new Error("Your city couldn’t be found. Check your connection, or search for it instead.");
+  }
   if (!res.ok) throw new Error(`Your city couldn’t be found (error ${res.status}). Search for it instead.`);
   return (await res.json()) as NearestResponse;
 }

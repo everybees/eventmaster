@@ -168,7 +168,8 @@ The city sheet is a search box and "Use my location". Results appear as you type
   has no page for (it redirects to its worldwide page) finds nothing, rather than someone else's events.
 - **"Use my location"** opens a covered city within 25 km. Otherwise the app sends the position, rounded to 0.1°
   (about 10 km), to `GET /api/places/nearest`, which names the place and offers to add it, along with the
-  nearest covered city in the meantime.
+  nearest covered city in the meantime. It gives up after 15 seconds (some browsers never answer: Brave
+  without the system's location permission, some in-app browsers) and says to check location or search.
 
 To make a requested city permanent (cinemas, local sources, venue rules), add it to `shared/cities.json`.
 
@@ -307,6 +308,10 @@ link filled in (`share_target` in the manifest).
   offer them. On iPhone they need the app on the Home Screen (iOS 16.4+). The service worker's part is
   `web/public/push-sw.js`; tapping one opens `/?event=…&from=reminder`.
 - **Install prompt:** after 3 saves, "Add it to your home screen?" (Chrome and Edge prompt; iPhone gets the steps).
+- **Auto refresh:** coming back to the app after 15 minutes or more loads the feed and the cities again, quietly
+  (a failed refresh keeps the cards; the reload button says so). It also checks for a new version of the app;
+  the service worker installs it, and the page reloads into it straight away if the person hasn't touched it
+  since coming back, or else the next time they leave (`web/src/update.ts`). Swipes and saves are kept.
 
 ## Sharing
 
